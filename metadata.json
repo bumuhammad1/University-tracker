@@ -1,0 +1,6 @@
+{
+  "name": "متتبع الجامعة | University Tracker",
+  "description": "منصة ذكية لمتابعة المعدل التراكمي، محاكاة الدرجات والاختبار النهائي، خريطة التخصص التفاعلية، ومخطط الفصول المرن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

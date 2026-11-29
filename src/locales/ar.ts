@@ -250,6 +250,14 @@ export const ar = {
   editPriorGpaBtn: 'تعديل الرصيد السابق',
   calculatedChSuffix: 'ساعة محتسبة',
   noGpaYetHint: 'أضف رصيدك السابق أو اعتمد مقرراً لحساب المعدل',
+  estTermsRemainingLbl: 'الفصول المتبقية تقريباً',
+  termsUnit: 'فصول',
+  termUnitSingular: 'فصل واحد',
+  gradReadyLbl: 'جاهز للتخرج',
+  smartAlertsTitle: 'تنبيهات أكاديمية',
+  pendingExcuseAlertPrefix: 'عذر غياب قيد المراجعة',
+  moveItemUp: 'تحريك للأعلى',
+  moveItemDown: 'تحريك للأسفل',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

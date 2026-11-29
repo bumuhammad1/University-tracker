@@ -556,6 +556,21 @@ export default function App() {
     }));
   };
 
+  const handleMoveItem = (code: string, itemIndex: number, direction: 'up' | 'down') => {
+    setState((prev) => ({
+      ...prev,
+      activeCourses: prev.activeCourses.map((c) => {
+        if (normalizeCodeKey(c.code) !== normalizeCodeKey(code)) return c;
+        const targetIndex = direction === 'up' ? itemIndex - 1 : itemIndex + 1;
+        if (targetIndex < 0 || targetIndex >= c.items.length) return c;
+        const nextItems = [...c.items];
+        const [moved] = nextItems.splice(itemIndex, 1);
+        nextItems.splice(targetIndex, 0, moved);
+        return { ...c, items: nextItems };
+      }),
+    }));
+  };
+
   const handleUpdateAttendance = (code: string, value: number) => {
     const safe = Math.min(100, Math.max(0, value));
     setState((prev) => ({
@@ -1186,14 +1201,6 @@ export default function App() {
     .filter(Boolean)
     .join(' • ');
 
-  const institutionalTrail = [
-    state.config.universityName.trim(),
-    state.config.collegeName.trim(),
-    state.config.majorName.trim(),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
       {/* Sidebar & Mobile Bottom Nav */}
@@ -1336,14 +1343,9 @@ export default function App() {
 
         {/* Main Workspace Container */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-7 space-y-6">
-          {/* Formal Institutional Page Header */}
+          {/* Formal Page Header */}
           <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              {institutionalTrail && (
-                <p className="text-[11px] font-semibold text-[#1B365D] dark:text-[#60A5FA] truncate">
-                  {institutionalTrail}
-                </p>
-              )}
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
                 {pageMeta[state.activeTab].title}
               </h2>
@@ -1382,16 +1384,13 @@ export default function App() {
                 setPlanCourseModalOpen(true);
               }}
               onOpenSimulator={() => setState((prev) => ({ ...prev, activeTab: 'simulator' }))}
-              onOpenCourseInSimulator={(code) =>
-                setState((prev) => ({ ...prev, activeTab: 'simulator', selectedSimCode: code }))
-              }
               onOpenPlanAvailable={() =>
                 setState((prev) => ({ ...prev, activeTab: 'plan', planFilter: 'available' }))
               }
-              onOpenSettings={(tab) => openSettingsModal(tab || 'identity')}
               onOpenCurriculum={() => setCurriculumOpen(true)}
               onRegisterPlanCourse={handleRegisterPlanCourse}
               onUpdateItem={handleUpdateItem}
+              onMoveItem={handleMoveItem}
               onAddItem={handleAddItem}
               onDeleteItem={handleDeleteItem}
               onApproveCourse={handleApproveCourse}
@@ -1411,6 +1410,7 @@ export default function App() {
               onOpenAddCourse={() => setAddActiveOpen(true)}
               onRemoveActiveCourse={handleRemoveActiveCourse}
               onUpdateItem={handleUpdateItem}
+              onMoveItem={handleMoveItem}
               onAddItem={handleAddItem}
               onDeleteItem={handleDeleteItem}
               onUpdateAttendance={handleUpdateAttendance}

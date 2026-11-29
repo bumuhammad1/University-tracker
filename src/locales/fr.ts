@@ -252,4 +252,12 @@ export const fr: LocaleDict = {
   editPriorGpaBtn: 'Modifier le dossier antérieur',
   calculatedChSuffix: 'cr. évalués',
   noGpaYetHint: 'Ajoutez vos crédits antérieurs ou validez un cours pour calculer la moyenne',
+  estTermsRemainingLbl: 'Semestres restants est.',
+  termsUnit: 'semestres',
+  termUnitSingular: '1 semestre',
+  gradReadyLbl: 'Prêt à diplômer',
+  smartAlertsTitle: 'Alertes académiques',
+  pendingExcuseAlertPrefix: 'Justificatif d’absence en attente',
+  moveItemUp: 'Monter',
+  moveItemDown: 'Descendre',
 };

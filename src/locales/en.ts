@@ -252,4 +252,12 @@ export const en: LocaleDict = {
   editPriorGpaBtn: 'Edit Prior Record',
   calculatedChSuffix: 'graded CH',
   noGpaYetHint: 'Add prior credits or complete a course to compute GPA',
+  estTermsRemainingLbl: 'Est. Remaining Terms',
+  termsUnit: 'terms',
+  termUnitSingular: '1 term',
+  gradReadyLbl: 'Ready to graduate',
+  smartAlertsTitle: 'Academic Alerts',
+  pendingExcuseAlertPrefix: 'Pending absence excuse',
+  moveItemUp: 'Move up',
+  moveItemDown: 'Move down',
 };

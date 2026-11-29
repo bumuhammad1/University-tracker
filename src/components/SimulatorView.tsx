@@ -3,6 +3,8 @@ import {
   ArrowUpRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Minus,
   Plus,
   SlidersHorizontal,
@@ -14,6 +16,7 @@ import type { LocaleDict } from '../locales';
 import type { ActiveCourse, AppState, OverallStats } from '../types/academic';
 import { calcCourseMetrics } from '../utils/academicEngine';
 import { FreeNumberInput } from './FreeNumberInput';
+import { PrecisionSlider } from './PrecisionSlider';
 
 interface SimulatorViewProps {
   state: AppState;
@@ -27,6 +30,7 @@ interface SimulatorViewProps {
     itemIndex: number,
     patch: Partial<ActiveCourse['items'][number]>
   ) => void;
+  onMoveItem: (code: string, itemIndex: number, direction: 'up' | 'down') => void;
   onAddItem: (code: string) => void;
   onDeleteItem: (code: string, itemIndex: number) => void;
   onUpdateAttendance: (code: string, value: number) => void;
@@ -42,6 +46,7 @@ export function SimulatorView({
   onOpenAddCourse,
   onRemoveActiveCourse,
   onUpdateItem,
+  onMoveItem,
   onAddItem,
   onDeleteItem,
   onUpdateAttendance,
@@ -298,14 +303,40 @@ export function SimulatorView({
                 return (
                   <div key={item.id + idx} className="py-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <input
-                        type="text"
-                        value={item.name}
-                        onChange={(e) =>
-                          onUpdateItem(activeCourse.code, idx, { name: e.target.value })
-                        }
-                        className="flex-1 min-w-[160px] bg-transparent text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none border-b border-transparent focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-                      />
+                      <div className="flex items-center gap-1.5 flex-1 min-w-[160px]">
+                        {activeCourse.items.length > 1 && (
+                          <div className="flex flex-col shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => onMoveItem(activeCourse.code, idx, 'up')}
+                              title={dict.moveItemUp}
+                              aria-label={dict.moveItemUp}
+                              className="p-0.5 rounded-xs text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-25 disabled:pointer-events-none"
+                            >
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === activeCourse.items.length - 1}
+                              onClick={() => onMoveItem(activeCourse.code, idx, 'down')}
+                              title={dict.moveItemDown}
+                              aria-label={dict.moveItemDown}
+                              className="p-0.5 rounded-xs text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-25 disabled:pointer-events-none"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                        <input
+                          type="text"
+                          value={item.name}
+                          onChange={(e) =>
+                            onUpdateItem(activeCourse.code, idx, { name: e.target.value })
+                          }
+                          className="flex-1 min-w-0 bg-transparent text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none border-b border-transparent focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                        />
+                      </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -335,18 +366,14 @@ export function SimulatorView({
 
                     <div className="grid grid-cols-12 items-center gap-3">
                       <div className="col-span-12 sm:col-span-6">
-                        <input
-                          type="range"
+                        <PrecisionSlider
+                          value={score}
                           min={0}
                           max={max}
                           step={0.5}
-                          value={score}
-                          onChange={(e) =>
-                            onUpdateItem(activeCourse.code, idx, {
-                              score: Number(e.target.value),
-                            })
-                          }
-                          className="w-full"
+                          isRtl={state.lang === 'ar'}
+                          ariaLabel={item.name}
+                          onChange={(v) => onUpdateItem(activeCourse.code, idx, { score: v })}
                         />
                       </div>
 

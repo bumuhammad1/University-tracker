@@ -28,16 +28,16 @@ export function UniversityLogoBadge({
 
   const boxClass =
     size === 'sm'
-      ? 'w-8 h-8 rounded-xl'
+      ? 'w-8 h-8 rounded-md'
       : size === 'lg'
-        ? 'w-12 h-12 rounded-2xl'
-        : 'w-10 h-10 rounded-2xl';
-  const iconClass = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
+        ? 'w-12 h-12 rounded-lg'
+        : 'w-9 h-9 rounded-md';
+  const iconClass = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-4 h-4';
 
   if (logoSrc) {
     return (
       <div
-        className={`${boxClass} bg-white border border-black/[0.08] dark:border-white/[0.14] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs`}
+        className={`${boxClass} bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center shrink-0 overflow-hidden`}
       >
         <img
           key={logoSrc}
@@ -45,7 +45,7 @@ export function UniversityLogoBadge({
           alt={config.universityName || 'University logo'}
           referrerPolicy="no-referrer"
           onError={() => setCandidateIdx((i) => i + 1)}
-          className="w-full h-full object-contain rounded-lg"
+          className="w-full h-full object-contain rounded-xs"
         />
       </div>
     );
@@ -53,7 +53,7 @@ export function UniversityLogoBadge({
 
   return (
     <div
-      className={`${boxClass} bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] flex items-center justify-center shrink-0`}
+      className={`${boxClass} bg-[#1B365D] dark:bg-slate-800 border border-[#1B365D] dark:border-slate-700 text-white flex items-center justify-center shrink-0`}
     >
       <GraduationCap className={iconClass} />
     </div>
@@ -113,14 +113,14 @@ export function UserAvatar({
     size === 'sm'
       ? 'w-6 h-6 text-[10px]'
       : size === 'lg'
-        ? 'w-12 h-12 text-base'
+        ? 'w-11 h-11 text-base'
         : 'w-7 h-7 text-xs';
-  const iconClass = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-4 h-4';
+  const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : size === 'lg' ? 'w-5 h-5' : 'w-4 h-4';
 
   if (user && photoUrl) {
     return (
       <div
-        className={`${boxClass} rounded-full overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.14] bg-[#F5F5F7] dark:bg-[#1D1D1F]`}
+        className={`${boxClass} rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800`}
       >
         <img
           key={photoUrl}
@@ -138,7 +138,7 @@ export function UserAvatar({
     const initial = (user.displayName || user.email || 'U').trim().charAt(0).toUpperCase();
     return (
       <div
-        className={`${boxClass} rounded-full bg-[#0071E3] text-white font-bold flex items-center justify-center shrink-0`}
+        className={`${boxClass} rounded-full bg-[#1B365D] dark:bg-[#2563EB] text-white font-bold flex items-center justify-center shrink-0`}
       >
         {size === 'sm' ? <UserCheck className="w-3.5 h-3.5" /> : initial}
       </div>
@@ -147,7 +147,7 @@ export function UserAvatar({
 
   return (
     <div
-      className={`${boxClass} rounded-full bg-[#0071E3]/12 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0`}
+      className={`${boxClass} rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#1B365D] dark:text-[#60A5FA] flex items-center justify-center shrink-0`}
     >
       <UserCircle2 className={iconClass} />
     </div>
@@ -198,7 +198,7 @@ export function LanguageMenu({
         aria-haspopup="menu"
         className={
           buttonClassName ||
-          'p-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center transition-colors'
+          'p-2 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors'
         }
       >
         <Languages className="w-4 h-4" />
@@ -207,7 +207,7 @@ export function LanguageMenu({
       {open && (
         <div
           role="menu"
-          className={`absolute z-50 min-w-[144px] p-1.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.12] shadow-xl ${
+          className={`absolute z-50 min-w-[144px] p-1 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 shadow-lg ${
             placement === 'up' ? 'bottom-full mb-2 start-0' : 'top-full mt-2 end-0'
           }`}
         >
@@ -223,10 +223,10 @@ export function LanguageMenu({
                   onChangeLanguage(opt.code);
                   setOpen(false);
                 }}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF]'
-                    : 'text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    ? 'bg-[#1B365D]/10 dark:bg-[#2563EB]/20 text-[#1B365D] dark:text-[#60A5FA]'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{opt.label}</span>

@@ -70,26 +70,26 @@ function ModalShell({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden`}
+        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xl overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {icon && (
-              <div className="w-8 h-8 rounded-xl bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-md bg-[#1B365D]/10 dark:bg-[#2563EB]/15 text-[#1B365D] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
                 {icon}
               </div>
             )}
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                 {title}
               </h3>
               {subtitle && (
-                <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {subtitle}
                 </p>
               )}
@@ -98,13 +98,13 @@ function ModalShell({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] flex items-center justify-center text-[#6E6E73] dark:text-[#86868B] shrink-0"
+            className="w-8 h-8 rounded-md bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 transition-colors shrink-0"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto space-y-4">{children}</div>
+        <div className="p-5 overflow-y-auto space-y-4">{children}</div>
       </div>
     </div>
   );
@@ -207,13 +207,13 @@ export function AddActiveCourseModal({
     >
       {availablePlanCourses.length > 0 && (
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.pickFromPlanLbl}
           </label>
           <select
             value={selectedPlanCode}
             onChange={(e) => pickPlanCourse(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           >
             <option value="">{dict.manualEntryOpt}</option>
             {availablePlanCourses.map((c) => (
@@ -227,7 +227,7 @@ export function AddActiveCourseModal({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.courseCodeLbl}
           </label>
           <input
@@ -235,11 +235,11 @@ export function AddActiveCourseModal({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="CS 101 / عرب 101"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.courseTitleLbl}
           </label>
           <input
@@ -253,14 +253,14 @@ export function AddActiveCourseModal({
                   ? 'Intitulé du cours'
                   : 'Course title'
             }
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.creditsLbl}
           </label>
           <FreeNumberInput
@@ -268,17 +268,17 @@ export function AddActiveCourseModal({
             min={1}
             max={18}
             onChange={(v) => setCh(Math.round(v))}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.breakdownPresetLbl}
           </label>
           <select
             value={preset}
             onChange={(e) => handlePresetChange(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           >
             <option value="standard">{dict.presetStandard}</option>
             <option value="two_mids">{dict.presetTwoMids}</option>
@@ -288,9 +288,9 @@ export function AddActiveCourseModal({
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
             {dict.breakdownItemsLbl} ({totalWeight}%)
           </span>
           <div className="flex items-center gap-2">
@@ -298,7 +298,7 @@ export function AddActiveCourseModal({
               <button
                 type="button"
                 onClick={autoBalance}
-                className="px-2.5 py-1 rounded-lg bg-[#0071E3]/10 text-[#0071E3] dark:text-[#2997FF] text-[11px] font-bold"
+                className="px-2.5 py-1 rounded-md bg-[#1B365D]/10 dark:bg-[#2563EB]/15 text-[#1B365D] dark:text-[#60A5FA] text-[11px] font-semibold"
               >
                 {dict.autoBalance}
               </button>
@@ -318,7 +318,7 @@ export function AddActiveCourseModal({
                   },
                 ])
               }
-              className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="px-2.5 py-1 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
             >
               + {dict.addItem}
             </button>
@@ -336,7 +336,7 @@ export function AddActiveCourseModal({
                     prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
                   )
                 }
-                className="flex-1 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="flex-1 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
               <FreeNumberInput
                 value={it.weight}
@@ -347,13 +347,13 @@ export function AddActiveCourseModal({
                     prev.map((row, i) => (i === idx ? { ...row, weight: v, max: v } : row))
                   )
                 }
-                className="w-20 text-center py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-20 text-center py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
               {items.length > 1 && (
                 <button
                   type="button"
                   onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                  className="p-2 text-[#86868B] hover:text-[#D70015]"
+                  className="p-2 rounded-md text-slate-400 hover:text-red-700 dark:hover:text-red-400"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -363,11 +363,11 @@ export function AddActiveCourseModal({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 pt-2">
+      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+          className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
           {dict.cancel}
         </button>
@@ -375,7 +375,7 @@ export function AddActiveCourseModal({
           type="button"
           onClick={handleSubmit}
           disabled={!code.trim() || !name.trim()}
-          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
+          className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-50 text-white text-xs font-semibold"
         >
           {dict.saveChanges}
         </button>
@@ -439,7 +439,7 @@ export function PlanCourseModal({
     >
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.courseCodeLbl}
           </label>
           <input
@@ -447,25 +447,25 @@ export function PlanCourseModal({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="MATH 101"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.courseTitleLbl}
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.creditsLbl}
           </label>
           <FreeNumberInput
@@ -473,17 +473,17 @@ export function PlanCourseModal({
             min={1}
             max={18}
             onChange={(v) => setCh(Math.round(v))}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.categoryLbl}
           </label>
           <select
             value={cat}
             onChange={(e) => setCat(e.target.value as CourseCategory)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           >
             <option value="university">{dict.catUniversity}</option>
             <option value="college">{dict.catCollege}</option>
@@ -494,7 +494,7 @@ export function PlanCourseModal({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
           {dict.prereqInputLbl}
         </label>
         <input
@@ -502,27 +502,27 @@ export function PlanCourseModal({
           value={prereqsText}
           onChange={(e) => setPrereqsText(e.target.value)}
           placeholder="CS 101, MATH 101"
-          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+          className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
           {dict.termLbl}
         </label>
         <input
           type="text"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+          className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
         />
       </div>
 
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+          className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
           {dict.cancel}
         </button>
@@ -530,7 +530,7 @@ export function PlanCourseModal({
           type="button"
           onClick={handleSubmit}
           disabled={!code.trim() || !name.trim()}
-          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
+          className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-50 text-white text-xs font-semibold"
         >
           {dict.saveChanges}
         </button>
@@ -565,7 +565,7 @@ export function EditCompletedModal({
     >
       <div className="space-y-3">
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.projected} (0 - 100%)
           </label>
           <FreeNumberInput
@@ -573,27 +573,27 @@ export function EditCompletedModal({
             min={0}
             max={100}
             onChange={setScore}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.termLbl}
           </label>
           <input
             type="text"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
           />
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+          className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
           {dict.cancel}
         </button>
@@ -603,7 +603,7 @@ export function EditCompletedModal({
             onSave(item.code, score, term.trim());
             onClose();
           }}
-          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
+          className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold"
         >
           {dict.saveChanges}
         </button>
@@ -640,15 +640,17 @@ export function BulkImportModal({
         value={raw}
         onChange={(e) => setRaw(e.target.value)}
         placeholder={'CS 101 | Intro to Computer Science | 3\nMATH 101 | Calculus I | 3\nPHYS 102 | Physics | 4'}
-        className="w-full p-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+        className="w-full p-3.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
       />
-      <div className="flex items-center justify-between text-xs text-[#6E6E73] dark:text-[#86868B]">
-        <span>{parsed.length} {dict.coursesWord}</span>
+      <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+        <span className="font-mono font-semibold tabular-nums">
+          {parsed.length} {dict.coursesWord}
+        </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold"
+            className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
           >
             {dict.cancel}
           </button>
@@ -660,7 +662,7 @@ export function BulkImportModal({
               setRaw('');
               onClose();
             }}
-            className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
+            className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-50 text-white text-xs font-semibold"
           >
             {dict.saveChanges}
           </button>
@@ -840,16 +842,16 @@ export function SettingsModal({
       onClose={onClose}
     >
       {/* 3-Tab Segmented Control */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`py-2 px-2 rounded-lg text-xs font-bold transition-all truncate ${
+            className={`py-2 px-2 rounded-sm text-xs font-semibold transition-all truncate ${
               tab === t.id
-                ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
-                : 'text-[#6E6E73] dark:text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             {t.label}
@@ -861,20 +863,20 @@ export function SettingsModal({
       {tab === 'identity' && (
         <div className="space-y-4">
           {/* University Logo Preview & Actions */}
-          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-4">
             <UniversityLogoBadge config={draft} size="lg" />
             <div className="flex-1 min-w-0 space-y-2">
               <div>
-                <p className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   {dict.universityLogoLbl}
                 </p>
                 {logoStatus === 'found' && (
-                  <p className="text-[11px] font-semibold text-[#248A3D] dark:text-[#30D158] mt-0.5">
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                     {dict.logoAutoDetected}
                   </p>
                 )}
                 {logoStatus === 'not_found' && (
-                  <p className="text-[11px] font-medium text-[#B25000] dark:text-[#FF9F0A] mt-0.5">
+                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
                     {dict.logoNotFound}
                   </p>
                 )}
@@ -884,7 +886,7 @@ export function SettingsModal({
                   type="button"
                   disabled={fetchingLogo || (!draft.universityName.trim() && !draft.universityDomain.trim())}
                   onClick={() => void handleAutoFetchLogo()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-45 text-white text-[11px] font-bold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-45 text-white text-[11px] font-semibold transition-colors"
                 >
                   {fetchingLogo ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -894,7 +896,7 @@ export function SettingsModal({
                   <span>{dict.fetchLogoBtn}</span>
                 </button>
 
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-[11px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                   <ImagePlus className="w-3.5 h-3.5" />
                   <span>{dict.uploadLogoBtn}</span>
                   <input
@@ -915,7 +917,7 @@ export function SettingsModal({
                       setDraft({ ...draft, universityLogo: '', universityDomain: '' });
                       setLogoStatus('idle');
                     }}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10 transition-colors"
+                    className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                   >
                     {dict.removeLogoBtn}
                   </button>
@@ -926,7 +928,7 @@ export function SettingsModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.universityNameLbl}
               </label>
               <input
@@ -934,59 +936,59 @@ export function SettingsModal({
                 value={draft.universityName}
                 onChange={(e) => handleUniversityNameChange(e.target.value)}
                 placeholder="جامعة لوسيل / Qatar University / جامعة الملك سعود / MIT"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.universityDomainLbl}
               </label>
               <div className="relative">
-                <Globe className="w-3.5 h-3.5 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                <Globe className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
                 <input
                   type="text"
                   dir="ltr"
                   value={draft.universityDomain}
                   onChange={(e) => handleDomainChange(e.target.value)}
                   placeholder="lu.edu.qa / qu.edu.qa / ksu.edu.sa"
-                  className="w-full ps-9 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+                  className="w-full ps-9 pe-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.collegeNameLbl}
               </label>
               <input
                 type="text"
                 value={draft.collegeName}
                 onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.majorNameLbl}
               </label>
               <input
                 type="text"
                 value={draft.majorName}
                 onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.degreeLevelLbl}
               </label>
               <select
                 value={draft.degreeLevel}
                 onChange={(e) => handleDegreeLevelChange(e.target.value as DegreeLevel)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               >
                 <option value="bachelor">{dict.degreeBachelor}</option>
                 <option value="master">{dict.degreeMaster}</option>
@@ -995,7 +997,7 @@ export function SettingsModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.totalChLbl}
               </label>
               <FreeNumberInput
@@ -1003,18 +1005,18 @@ export function SettingsModal({
                 min={1}
                 max={400}
                 onChange={(v) => setDraft({ ...draft, totalCh: Math.round(v) })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.gradingScaleLbl}
               </label>
               <select
                 value={draft.scale}
                 onChange={(e) => setDraft({ ...draft, scale: e.target.value as GradingScale })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               >
                 <option value="standard">{dict.scaleStandard}</option>
                 <option value="minus">{dict.scaleMinus}</option>
@@ -1029,13 +1031,13 @@ export function SettingsModal({
       {tab === 'features' && (
         <div className="space-y-4">
           {/* Explicit On/Off Toggle for Field Internship Tracker */}
-          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
+          <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   {dict.internshipToggleLbl}
                 </p>
-                <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {dict.internshipToggleSub}
                 </p>
               </div>
@@ -1051,14 +1053,14 @@ export function SettingsModal({
                       !prev.internshipEnabled && prev.internshipCh <= 0 ? 75 : prev.internshipCh,
                   }))
                 }
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm transition-colors ${
                   draft.internshipEnabled
-                    ? 'bg-[#248A3D] dark:bg-[#30D158]'
-                    : 'bg-black/20 dark:bg-white/20'
+                    ? 'bg-emerald-700 dark:bg-emerald-600'
+                    : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  className={`inline-block h-4 w-4 rounded-xs bg-white shadow-xs transition-transform ${
                     draft.internshipEnabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
                   }`}
                 />
@@ -1066,8 +1068,8 @@ export function SettingsModal({
             </div>
 
             {draft.internshipEnabled && (
-              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-                <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                   {dict.internshipChLbl}
                 </label>
                 <FreeNumberInput
@@ -1075,15 +1077,15 @@ export function SettingsModal({
                   min={1}
                   max={400}
                   onChange={(v) => setDraft({ ...draft, internshipCh: Math.max(1, Math.round(v)) })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+                  className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                 />
               </div>
             )}
           </div>
 
           {/* Attendance Deprivation Policy */}
-          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-2">
-            <label className="block text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
+            <label className="block text-xs font-bold text-slate-900 dark:text-slate-100">
               {dict.absenceLimitLbl}
             </label>
             <FreeNumberInput
@@ -1091,11 +1093,11 @@ export function SettingsModal({
               min={0}
               max={100}
               onChange={(v) => setDraft({ ...draft, absenceLimit: Math.round(v) })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
             />
-            <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B]">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {dict.attendanceFloorPrefix}:{' '}
-              <span className="font-mono font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                 {safeAttFloor}%
               </span>
             </p>
@@ -1107,12 +1109,12 @@ export function SettingsModal({
       {tab === 'data' && (
         <div className="space-y-4">
           {/* Backup & Export */}
-          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+          <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
             <div>
-              <h4 className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 {dict.backupTitle}
               </h4>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 {lastBackupAt
                   ? `${dict.lastBackupPrefix}: ${new Date(lastBackupAt).toLocaleString()}`
                   : dict.noBackupYet}
@@ -1122,12 +1124,12 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={onExportJson}
-                className="py-2.5 px-3 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-3 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{dict.exportJson}</span>
               </button>
-              <label className="py-2.5 px-3 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1.5 cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors">
+              <label className="py-2.5 px-3 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                 <Upload className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{dict.importJson}</span>
                 <input
@@ -1148,7 +1150,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={onExportCsv}
-              className="w-full py-2 px-3 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors"
+              className="w-full py-2 px-3 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
               <span>{dict.exportCsv}</span>
@@ -1156,12 +1158,12 @@ export function SettingsModal({
           </div>
 
           {/* Danger Zone: Delete Uploaded Files & Plan / Full Factory Reset */}
-          <div className="p-4 rounded-2xl bg-[#D70015]/[0.04] dark:bg-[#FF453A]/[0.06] border border-[#D70015]/20 dark:border-[#FF453A]/20 space-y-3">
+          <div className="p-4 rounded-md bg-red-50/70 dark:bg-red-950/25 border border-red-200 dark:border-red-900/50 space-y-3">
             <div>
-              <h4 className="text-xs font-extrabold text-[#D70015] dark:text-[#FF453A]">
+              <h4 className="text-xs font-bold text-red-700 dark:text-red-400">
                 {dict.dangerZoneTitle}
               </h4>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                 {dict.dangerZoneSub}
               </p>
             </div>
@@ -1174,7 +1176,7 @@ export function SettingsModal({
                   onClose();
                   onDeleteAllFilesAndPlan();
                 }}
-                className="py-2.5 px-3.5 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 disabled:opacity-40 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-3.5 rounded-md bg-white dark:bg-[#111827] hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-900/50 disabled:opacity-40 text-red-700 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{dict.deleteAllFilesPlanBtn}</span>
@@ -1186,7 +1188,7 @@ export function SettingsModal({
                   onClose();
                   onFullReset();
                 }}
-                className="py-2.5 px-3.5 rounded-xl bg-[#D70015] hover:bg-[#B80012] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-3.5 rounded-md bg-red-700 hover:bg-red-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{dict.fullResetBtn}</span>
@@ -1195,12 +1197,12 @@ export function SettingsModal({
           </div>
 
           {/* Privacy Policy Link */}
-          <div className="pt-1 flex items-center justify-between text-xs text-[#6E6E73] dark:text-[#86868B]">
+          <div className="pt-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <a
               href="./privacy.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#1E40AF] dark:text-[#60A5FA] hover:underline"
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>سياسة الخصوصية · Privacy Policy</span>
@@ -1211,11 +1213,11 @@ export function SettingsModal({
 
       {/* Save Settings Row (shown on Identity & Features tabs) */}
       {tab !== 'data' && (
-        <div className="flex justify-end gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+            className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
           >
             {dict.cancel}
           </button>
@@ -1225,7 +1227,7 @@ export function SettingsModal({
               onSave(draft);
               onClose();
             }}
-            className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
+            className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold"
           >
             {dict.saveChanges}
           </button>
@@ -1336,12 +1338,12 @@ export function CurriculumModal({
       onClose={onClose}
     >
       {/* Upload Any University Curriculum File */}
-      <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
+      <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
             {dict.uploadCurriculumLbl}
           </span>
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold cursor-pointer transition-colors">
             {parsing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
@@ -1362,19 +1364,19 @@ export function CurriculumModal({
 
         {/* Always display uploaded file name clearly as soon as a file is uploaded */}
         {sourceFile && (
-          <div className="px-3 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-2 text-xs">
+          <div className="px-3 py-2.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 min-w-0">
               {parsing ? (
-                <Loader2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF] animate-spin shrink-0" />
+                <Loader2 className="w-4 h-4 text-[#1E40AF] dark:text-[#60A5FA] animate-spin shrink-0" />
               ) : (
-                <FileCheck2 className="w-4 h-4 text-[#248A3D] dark:text-[#30D158] shrink-0" />
+                <FileCheck2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
               )}
               <div className="min-w-0">
-                <p className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                <p className="font-bold text-slate-900 dark:text-slate-100 truncate">
                   {parsing ? `جاري قراءة الملف: ${sourceFile}` : `تم رفع الملف: ${sourceFile}`}
                 </p>
                 {!parsing && parsedCourses.length > 0 && (
-                  <p className="text-[11px] text-[#248A3D] dark:text-[#30D158] font-semibold flex items-center gap-1 mt-0.5">
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
                     {usedAi && <Sparkles className="w-3 h-3 shrink-0" />}
                     <span>
                       تم استخراج {parsedCourses.length} {dict.coursesWord} بنجاح
@@ -1387,7 +1389,7 @@ export function CurriculumModal({
               <button
                 type="button"
                 onClick={resetUpload}
-                className="p-1.5 rounded-lg text-[#86868B] hover:text-[#D70015] dark:hover:text-[#FF453A] shrink-0"
+                className="p-1.5 rounded-md text-slate-400 hover:text-red-700 dark:hover:text-red-400 shrink-0"
                 title={dict.discardFile}
                 aria-label={dict.discardFile}
               >
@@ -1398,34 +1400,34 @@ export function CurriculumModal({
         )}
 
         {extractError && (
-          <div className="p-3 rounded-xl bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-xs font-medium text-[#B25000] dark:text-[#FF9F0A]">
+          <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs font-medium text-amber-800 dark:text-amber-400">
             {extractError}
           </div>
         )}
 
         {parsedCourses.length > 0 && (
-          <div className="space-y-3 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <input
                 type="text"
                 value={university}
                 onChange={(e) => setUniversity(e.target.value)}
                 placeholder={dict.universityNameLbl}
-                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="px-3 py-2 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
               <input
                 type="text"
                 value={college}
                 onChange={(e) => setCollege(e.target.value)}
                 placeholder={dict.collegeNameLbl}
-                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="px-3 py-2 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
               <input
                 type="text"
                 value={major}
                 onChange={(e) => setMajor(e.target.value)}
                 placeholder={dict.majorNameLbl}
-                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                className="px-3 py-2 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               />
             </div>
 
@@ -1434,21 +1436,21 @@ export function CurriculumModal({
               (planSummary.duration_and_load ||
                 planSummary.credits_breakdown.length > 0 ||
                 planSummary.structural_notes.length > 0) && (
-                <div className="p-3 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.07] dark:border-white/[0.08] space-y-2 text-[11px]">
+                <div className="p-3 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-2 text-[11px]">
                   {planSummary.duration_and_load && (
-                    <p className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    <p className="font-bold text-slate-900 dark:text-slate-100">
                       {planSummary.duration_and_load}
                     </p>
                   )}
                   {planSummary.credits_breakdown.length > 0 && (
-                    <p className="text-[#6E6E73] dark:text-[#A1A1A6]">
+                    <p className="text-slate-600 dark:text-slate-400">
                       {planSummary.credits_breakdown.join(' · ')}
                     </p>
                   )}
                   {planSummary.structural_notes.length > 0 && (
-                    <div className="pt-1 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1">
+                    <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 space-y-1">
                       {planSummary.structural_notes.map((note, idx) => (
-                        <p key={idx} className="text-[#B25000] dark:text-[#FF9F0A] font-medium">
+                        <p key={idx} className="text-amber-700 dark:text-amber-400 font-medium">
                           • {note}
                         </p>
                       ))}
@@ -1459,30 +1461,30 @@ export function CurriculumModal({
 
             {/* Interactive Extracted Courses Preview */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#6E6E73] dark:text-[#86868B]">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-400">
                 <span>{dict.extractedPreview}</span>
-                <span className="font-mono text-[#248A3D] dark:text-[#30D158]">
+                <span className="font-mono text-emerald-700 dark:text-emerald-400">
                   ✓ {parsedCourses.length} {dict.coursesWord}
                 </span>
               </div>
-              <div className="max-h-48 overflow-y-auto rounded-xl bg-white dark:bg-[#161617] border border-black/[0.07] dark:border-white/[0.08] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+              <div className="max-h-48 overflow-y-auto rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800">
                 {parsedCourses.map((c, idx) => (
                   <div
                     key={c.code + idx}
                     className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="font-mono font-bold text-[#0071E3] dark:text-[#2997FF] shrink-0">
+                      <span className="font-mono font-bold text-[#1E40AF] dark:text-[#60A5FA] shrink-0">
                         {c.code}
                       </span>
-                      <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {c.name}
                       </span>
-                      <span className="font-mono text-[11px] text-[#86868B] shrink-0">
+                      <span className="font-mono text-[11px] text-slate-400 shrink-0">
                         ({c.ch} {dict.chShort})
                       </span>
                       {c.prereqs.length > 0 && (
-                        <span className="font-mono text-[10px] text-[#B25000] dark:text-[#FF9F0A] shrink-0">
+                        <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400 shrink-0">
                           [{c.prereqs.join(', ')}]
                         </span>
                       )}
@@ -1492,7 +1494,7 @@ export function CurriculumModal({
                       onClick={() =>
                         setParsedCourses((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="p-1 rounded-md text-[#86868B] hover:text-[#D70015] dark:hover:text-[#FF453A] shrink-0"
+                      className="p-1 rounded-sm text-slate-400 hover:text-red-700 dark:hover:text-red-400 shrink-0"
                       aria-label="Remove course"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1506,7 +1508,7 @@ export function CurriculumModal({
               <button
                 type="button"
                 onClick={resetUpload}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{dict.discardFile}</span>
@@ -1514,7 +1516,7 @@ export function CurriculumModal({
               <button
                 type="button"
                 onClick={confirmUpload}
-                className="px-4 py-2 rounded-xl bg-[#248A3D] dark:bg-[#30D158] text-white dark:text-black text-xs font-bold"
+                className="px-4 py-2 rounded-md bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold"
               >
                 {dict.confirmActivateCurriculum}
               </button>
@@ -1530,33 +1532,33 @@ export function CurriculumModal({
           onStartBlank();
           onClose();
         }}
-        className="w-full p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-dashed border-black/[0.14] dark:border-white/[0.16] flex items-center justify-center gap-2 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+        className="w-full p-3.5 rounded-md bg-slate-50 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors"
       >
-        <FilePlus2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+        <FilePlus2 className="w-4 h-4 text-[#1B365D] dark:text-[#60A5FA]" />
         <span>{dict.startBlankPlan}</span>
       </button>
 
       {/* Saved User Profiles */}
       {profiles.length > 0 && (
-        <div className="space-y-2">
+        <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 overflow-hidden">
           {profiles.map((p) => {
             const isAct = p.id === activeId;
             return (
               <div
                 key={p.id}
-                className="p-3.5 rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3"
+                className="p-3.5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                     {p.university} — {p.major}
                   </div>
-                  <div className="text-[11px] font-mono text-[#86868B] truncate">
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     {p.courses.length} {dict.coursesWord} · {p.sourceFile}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {isAct ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#248A3D]/12 text-[#248A3D] dark:text-[#30D158] text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
                       <Check className="w-3 h-3" />
                       {dict.activeBadge}
                     </span>
@@ -1567,7 +1569,7 @@ export function CurriculumModal({
                         onActivateProfile(p);
                         onClose();
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#0071E3] text-white text-[11px] font-bold"
+                      className="px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-[11px] font-semibold"
                     >
                       {dict.activateBtn}
                     </button>
@@ -1576,7 +1578,7 @@ export function CurriculumModal({
                     type="button"
                     onClick={() => onDeleteProfile(p.id)}
                     title={dict.deleteFileAndCourses}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-[11px] font-bold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-[11px] font-semibold"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{dict.deleteLabel}</span>
@@ -1589,19 +1591,19 @@ export function CurriculumModal({
       )}
 
       {/* Optional Starter Templates (General Business, CS, Lusail SCM) */}
-      <div className="space-y-2">
+      <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden">
         {STARTER_TEMPLATES.map((tpl) => {
           const isAct = tpl.id === activeId;
           return (
             <div
               key={tpl.id}
-              className="p-3.5 rounded-2xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-3"
+              className="p-3.5 flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                   {tpl.major}
                 </div>
-                <div className="text-[11px] text-[#6E6E73] dark:text-[#86868B] truncate">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {tpl.university} · {tpl.courses.length} {dict.coursesWord}
                 </div>
               </div>
@@ -1611,10 +1613,10 @@ export function CurriculumModal({
                   onActivateProfile(tpl);
                   onClose();
                 }}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                className={`shrink-0 px-3 py-1.5 rounded-md text-[11px] font-semibold border transition-colors ${
                   isAct
-                    ? 'bg-[#248A3D]/12 text-[#248A3D] dark:text-[#30D158]'
-                    : 'bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-[#0071E3] hover:text-white text-[#1D1D1F] dark:text-[#F5F5F7]'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-slate-50 dark:bg-slate-900 hover:bg-[#1B365D] dark:hover:bg-[#2563EB] hover:text-white border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
                 }`}
               >
                 {isAct ? dict.activeBadge : dict.activateBtn}
@@ -1663,13 +1665,13 @@ export function BackupModal({
         <button
           type="button"
           onClick={onExportJson}
-          className="w-full py-3 px-4 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+          className="w-full py-2.5 px-4 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
         >
           <Download className="w-4 h-4" />
           <span>{dict.exportJson}</span>
         </button>
 
-        <label className="w-full py-3 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+        <label className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
           <Upload className="w-4 h-4" />
           <span>{dict.importJson}</span>
           <input
@@ -1687,20 +1689,20 @@ export function BackupModal({
         <button
           type="button"
           onClick={onExportCsv}
-          className="w-full py-3 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 transition-colors"
+          className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>{dict.exportCsv}</span>
         </button>
 
-        <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+        <div className="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={() => {
               onClose();
               onClearData();
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-4 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             <Trash2 className="w-4 h-4" />
             <span>{dict.clearLocalData}</span>
@@ -1730,14 +1732,14 @@ export function ConfirmDialog({
       maxWidth="max-w-sm"
       onClose={onClose}
     >
-      <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
         {dialog.message}
       </p>
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+          className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
           {cancelLabel}
         </button>
@@ -1747,10 +1749,10 @@ export function ConfirmDialog({
             dialog.onConfirm();
             onClose();
           }}
-          className={`px-4 py-2 rounded-xl text-xs font-bold text-white ${
+          className={`px-4 py-2 rounded-md text-xs font-semibold text-white transition-colors ${
             dialog.destructive
-              ? 'bg-[#D70015] hover:bg-[#B80012]'
-              : 'bg-[#0071E3] hover:bg-[#0077ED]'
+              ? 'bg-red-700 hover:bg-red-800'
+              : 'bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6]'
           }`}
         >
           {dialog.confirmLabel}

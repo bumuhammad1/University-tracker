@@ -199,24 +199,24 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-md bg-[#1B365D]/10 dark:bg-[#2563EB]/15 text-[#1B365D] dark:text-[#60A5FA] flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {dict.account}
               </h3>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {user
                   ? user.emailVerified
                     ? dict.cloudSynced
@@ -232,7 +232,7 @@ export function AuthModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] flex items-center justify-center text-[#6E6E73] dark:text-[#86868B] transition-colors"
+            className="w-8 h-8 rounded-md bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -240,26 +240,26 @@ export function AuthModal({
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5">
+        <div className="p-5 space-y-4">
           {user ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3.5">
+              <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-center gap-3.5">
                 <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                     {user.displayName || user.email}
                   </div>
-                  <div className="text-xs text-[#6E6E73] dark:text-[#86868B] truncate font-mono">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono">
                     {user.email}
                   </div>
                   <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold">
                     {user.emailVerified ? (
-                      <span className="inline-flex items-center gap-1 text-[#248A3D] dark:text-[#30D158]">
+                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {syncing ? dict.syncingNow : dict.cloudSynced}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[#B25000] dark:text-[#FF9F0A]">
+                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
                         <Mail className="w-3.5 h-3.5" />
                         {lang === 'ar'
                           ? 'بانتظار تأكيد البريد الإلكتروني'
@@ -273,8 +273,8 @@ export function AuthModal({
               </div>
 
               {!user.emailVerified && (
-                <div className="p-4 rounded-2xl bg-[#FF9F0A]/10 border border-[#FF9F0A]/25 space-y-3">
-                  <p className="text-xs text-[#1D1D1F] dark:text-[#F5F5F7] leading-relaxed">
+                <div className="p-4 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 space-y-3">
+                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                     {dict.verifyEmailBanner}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -299,7 +299,7 @@ export function AuthModal({
                           setBusy(false);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.12] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
+                      className="px-3 py-1.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                     >
                       {dict.resendVerification}
                     </button>
@@ -314,7 +314,7 @@ export function AuthModal({
                           setBusy(false);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       {dict.refreshStatus}
@@ -324,7 +324,7 @@ export function AuthModal({
               )}
 
               {user.emailVerified && (
-                <div className="p-3.5 rounded-xl bg-[#248A3D]/8 dark:bg-[#30D158]/10 border border-[#248A3D]/20 dark:border-[#30D158]/20 flex items-center gap-2.5 text-xs text-[#248A3D] dark:text-[#30D158]">
+                <div className="p-3.5 rounded-md bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-400">
                   <Cloud className="w-4 h-4 shrink-0" />
                   <span>
                     {lang === 'ar'
@@ -359,7 +359,7 @@ export function AuthModal({
                       setBusy(false);
                     }
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 transition-colors"
+                  className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -390,12 +390,12 @@ export function AuthModal({
               )}
 
               {infoMsg && (
-                <div className="p-3 rounded-xl bg-[#0071E3]/10 text-[#0071E3] dark:text-[#2997FF] text-xs font-medium">
+                <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 text-[#1E40AF] dark:text-[#60A5FA] text-xs font-medium">
                   {infoMsg}
                 </div>
               )}
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-[#D70015]/10 text-[#D70015] dark:text-[#FF453A] text-xs font-medium">
+                <div className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-medium">
                   {errorMsg}
                 </div>
               )}
@@ -412,7 +412,7 @@ export function AuthModal({
                     setBusy(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-2.5 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{dict.signOut}</span>
@@ -421,7 +421,7 @@ export function AuthModal({
           ) : (
             <>
               {/* Segmented mode switcher */}
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
+              <div className="grid grid-cols-2 p-1 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -429,10 +429,10 @@ export function AuthModal({
                     setErrorMsg('');
                     setInfoMsg('');
                   }}
-                  className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`py-2 rounded-sm text-xs font-semibold transition-all ${
                     mode === 'signin'
-                      ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-sm'
-                      : 'text-[#6E6E73] dark:text-[#86868B]'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {dict.signIn}
@@ -444,10 +444,10 @@ export function AuthModal({
                     setErrorMsg('');
                     setInfoMsg('');
                   }}
-                  className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`py-2 rounded-sm text-xs font-semibold transition-all ${
                     mode === 'signup'
-                      ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-sm'
-                      : 'text-[#6E6E73] dark:text-[#86868B]'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {dict.signUp}
@@ -457,28 +457,28 @@ export function AuthModal({
               <form onSubmit={handleSubmit} className="space-y-3.5">
                 {mode === 'signup' && (
                   <div>
-                    <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                       {dict.displayName}
                     </label>
                     <div className="relative">
-                      <UserIcon className="w-4 h-4 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                      <UserIcon className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                       <input
                         type="text"
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder={lang === 'ar' ? 'اسمك الكامل' : 'Full name'}
-                        className="w-full ps-10 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3] dark:focus:border-[#2997FF]"
+                        className="w-full ps-10 pe-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                       />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                     {dict.email}
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                    <Mail className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                     <input
                       type="email"
                       dir="ltr"
@@ -486,7 +486,7 @@ export function AuthModal({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@university.edu"
-                      className="w-full ps-10 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3] dark:focus:border-[#2997FF]"
+                      className="w-full ps-10 pe-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                     />
                   </div>
                 </div>
@@ -494,7 +494,7 @@ export function AuthModal({
                 {mode !== 'reset' && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                         {dict.password}
                       </label>
                       {mode === 'signin' && (
@@ -505,14 +505,14 @@ export function AuthModal({
                             setErrorMsg('');
                             setInfoMsg('');
                           }}
-                          className="text-[11px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline"
+                          className="text-[11px] font-semibold text-[#1E40AF] dark:text-[#60A5FA] hover:underline"
                         >
                           {dict.forgotPassword}
                         </button>
                       )}
                     </div>
                     <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                       <input
                         type="password"
                         dir="ltr"
@@ -521,19 +521,19 @@ export function AuthModal({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full ps-10 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3] dark:focus:border-[#2997FF]"
+                        className="w-full ps-10 pe-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                       />
                     </div>
                   </div>
                 )}
 
                 {errorMsg && (
-                  <div className="p-3 rounded-xl bg-[#D70015]/10 text-[#D70015] dark:text-[#FF453A] text-xs font-medium">
+                  <div className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-medium">
                     {errorMsg}
                   </div>
                 )}
                 {infoMsg && (
-                  <div className="p-3 rounded-xl bg-[#248A3D]/10 text-[#248A3D] dark:text-[#30D158] text-xs font-medium">
+                  <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-400 text-xs font-medium">
                     {infoMsg}
                   </div>
                 )}
@@ -541,7 +541,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-60 text-white text-sm font-bold transition-colors"
+                  className="w-full py-2.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                 >
                   {busy
                     ? '...'
@@ -556,7 +556,7 @@ export function AuthModal({
                   <button
                     type="button"
                     onClick={() => setMode('signin')}
-                    className="w-full text-center text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]"
+                    className="w-full text-center text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   >
                     {dict.signIn}
                   </button>
@@ -564,8 +564,8 @@ export function AuthModal({
               </form>
 
               <div className="relative flex items-center justify-center">
-                <div className="border-t border-black/[0.08] dark:border-white/[0.1] w-full" />
-                <span className="px-3 text-[11px] font-semibold text-[#86868B] bg-white dark:bg-[#161617] absolute">
+                <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
+                <span className="px-3 text-[11px] font-semibold text-slate-400 bg-white dark:bg-[#111827] absolute">
                   {lang === 'ar' ? 'أو' : lang === 'fr' ? 'ou' : 'or'}
                 </span>
               </div>
@@ -574,7 +574,7 @@ export function AuthModal({
                 type="button"
                 disabled={busy}
                 onClick={handleGoogle}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path

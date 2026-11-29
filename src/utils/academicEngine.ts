@@ -20,39 +20,39 @@ export function getGradeInfo(percentage: number, scale: GradingScale): GradeInfo
   const pct = Number(percentage) || 0;
 
   if (scale === 'five') {
-    if (pct >= 95) return { letter: 'A+', points: 5.0, maxScale: 5.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
-    if (pct >= 90) return { letter: 'A', points: 4.75, maxScale: 5.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
-    if (pct >= 85) return { letter: 'B+', points: 4.5, maxScale: 5.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
-    if (pct >= 80) return { letter: 'B', points: 4.0, maxScale: 5.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
-    if (pct >= 75) return { letter: 'C+', points: 3.5, maxScale: 5.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-    if (pct >= 70) return { letter: 'C', points: 3.0, maxScale: 5.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-    if (pct >= 65) return { letter: 'D+', points: 2.5, maxScale: 5.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
-    if (pct >= 60) return { letter: 'D', points: 2.0, maxScale: 5.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
-    return { letter: 'F', points: 1.0, maxScale: 5.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+    if (pct >= 95) return { letter: 'A+', points: 5.0, maxScale: 5.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+    if (pct >= 90) return { letter: 'A', points: 4.75, maxScale: 5.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+    if (pct >= 85) return { letter: 'B+', points: 4.5, maxScale: 5.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
+    if (pct >= 80) return { letter: 'B', points: 4.0, maxScale: 5.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
+    if (pct >= 75) return { letter: 'C+', points: 3.5, maxScale: 5.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+    if (pct >= 70) return { letter: 'C', points: 3.0, maxScale: 5.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+    if (pct >= 65) return { letter: 'D+', points: 2.5, maxScale: 5.0, colorClass: 'text-orange-700 dark:text-amber-400' };
+    if (pct >= 60) return { letter: 'D', points: 2.0, maxScale: 5.0, colorClass: 'text-orange-700 dark:text-amber-400' };
+    return { letter: 'F', points: 1.0, maxScale: 5.0, colorClass: 'text-red-700 dark:text-red-400' };
   }
 
   if (scale === 'minus') {
-    if (pct >= 93) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
-    if (pct >= 90) return { letter: 'A-', points: 3.7, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
-    if (pct >= 87) return { letter: 'B+', points: 3.3, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
-    if (pct >= 83) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
-    if (pct >= 80) return { letter: 'B-', points: 2.7, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#64D2FF]' };
-    if (pct >= 77) return { letter: 'C+', points: 2.3, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-    if (pct >= 73) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-    if (pct >= 70) return { letter: 'C-', points: 1.7, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-    if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
-    return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+    if (pct >= 93) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+    if (pct >= 90) return { letter: 'A-', points: 3.7, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+    if (pct >= 87) return { letter: 'B+', points: 3.3, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
+    if (pct >= 83) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
+    if (pct >= 80) return { letter: 'B-', points: 2.7, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-sky-400' };
+    if (pct >= 77) return { letter: 'C+', points: 2.3, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+    if (pct >= 73) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+    if (pct >= 70) return { letter: 'C-', points: 1.7, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+    if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
+    return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-red-700 dark:text-red-400' };
   }
 
   // Standard 4.00 Scale
-  if (pct >= 90) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
-  if (pct >= 85) return { letter: 'B+', points: 3.5, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
-  if (pct >= 80) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#64D2FF]' };
-  if (pct >= 75) return { letter: 'C+', points: 2.5, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-  if (pct >= 70) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
-  if (pct >= 65) return { letter: 'D+', points: 1.5, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
-  if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
-  return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+  if (pct >= 90) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+  if (pct >= 85) return { letter: 'B+', points: 3.5, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
+  if (pct >= 80) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-sky-400' };
+  if (pct >= 75) return { letter: 'C+', points: 2.5, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+  if (pct >= 70) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
+  if (pct >= 65) return { letter: 'D+', points: 1.5, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
+  if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
+  return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-red-700 dark:text-red-400' };
 }
 
 export function gradeLetterToPoints(letter: string | undefined | null, scale: GradingScale): number | null {

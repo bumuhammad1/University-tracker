@@ -24,17 +24,17 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-[#F5F5F7] dark:bg-black text-[#1D1D1F] dark:text-[#F5F5F7]">
-          <div className="max-w-md w-full bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6 space-y-4 text-center">
-            <AlertTriangle className="w-8 h-8 text-[#D70015] dark:text-[#FF453A] mx-auto" />
-            <h2 className="text-base font-extrabold">حدث خطأ غير متوقع · Something went wrong</h2>
-            <p className="text-xs text-[#6E6E73] dark:text-[#86868B] break-words">
+        <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
+          <div className="max-w-md w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-4 text-center shadow-lg">
+            <AlertTriangle className="w-8 h-8 text-red-700 dark:text-red-400 mx-auto" />
+            <h2 className="text-base font-bold">حدث خطأ غير متوقع · Something went wrong</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>إعادة التحميل · Reload</span>

@@ -1185,8 +1185,16 @@ export default function App() {
         null
       : null;
 
+  const institutionalTrail = [
+    state.config.universityName.trim(),
+    state.config.collegeName.trim(),
+    state.config.majorName.trim(),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-black text-[#1D1D1F] dark:text-[#F5F5F7]">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
       {/* Sidebar & Mobile Bottom Nav */}
       <Sidebar
         activeTab={state.activeTab}
@@ -1209,10 +1217,10 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="lg:ps-64 pb-24 lg:pb-12 min-h-screen flex flex-col">
         {/* Mobile Top Utility Bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-white/85 dark:bg-[#161617]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <UniversityLogoBadge config={state.config} size="sm" />
-            <span className="text-sm font-extrabold truncate">
+            <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
               {state.config.universityName.trim() || dict.appName}
             </span>
           </div>
@@ -1226,7 +1234,7 @@ export default function App() {
               ariaLabel={dict.changeLanguageLbl}
               placement="down"
               onChangeLanguage={(lang) => setState((prev) => ({ ...prev, lang }))}
-              buttonClassName="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center"
+              buttonClassName="p-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center"
             />
 
             <button
@@ -1234,20 +1242,20 @@ export default function App() {
               onClick={() =>
                 setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
               }
-              className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="p-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
               aria-label="Toggle theme"
             >
               {state.theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#FF9F0A]" />
+                <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <Moon className="w-4 h-4 text-[#0071E3]" />
+                <Moon className="w-4 h-4 text-[#1B365D]" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="p-1 rounded-full bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]"
+              className="p-1 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
               aria-label={dict.account}
             >
               <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="sm" />
@@ -1256,7 +1264,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openSettingsModal('identity')}
-              className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="p-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
               aria-label={dict.settings}
             >
               <Settings className="w-4 h-4" />
@@ -1266,10 +1274,10 @@ export default function App() {
 
         {/* Unverified Email Banner */}
         {user && !user.emailVerified && (
-          <div className="bg-[#FF9F0A]/12 border-b border-[#FF9F0A]/25 px-4 sm:px-8 py-2.5">
+          <div className="bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/50 px-4 sm:px-8 py-2.5">
             <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-[#1D1D1F] dark:text-[#F5F5F7]">
-                <Mail className="w-4 h-4 text-[#B25000] dark:text-[#FF9F0A] shrink-0" />
+              <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                <Mail className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 <span>{dict.verifyEmailBanner}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -1279,7 +1287,7 @@ export default function App() {
                     await resendVerificationEmail(user);
                     showToast(dict.resendVerification, 'info');
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.12] font-bold"
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700 font-semibold"
                 >
                   {dict.resendVerification}
                 </button>
@@ -1299,7 +1307,7 @@ export default function App() {
                       showToast(dict.cloudSynced);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0071E3] text-white font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#1B365D] dark:bg-[#2563EB] text-white font-semibold"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>{dict.refreshStatus}</span>
@@ -1310,30 +1318,35 @@ export default function App() {
         )}
 
         {/* Main Workspace Container */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-          {/* Contextual Page Header */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-7 space-y-6">
+          {/* Formal Institutional Page Header */}
+          <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              {institutionalTrail && (
+                <p className="text-[11px] font-semibold text-[#1B365D] dark:text-[#60A5FA] truncate">
+                  {institutionalTrail}
+                </p>
+              )}
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
                 {pageMeta[state.activeTab].title}
               </h2>
-              <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#86868B] mt-1">
+              <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
                 {pageMeta[state.activeTab].sub}
               </p>
             </div>
 
-            {/* Subtle Desktop Account/Sync Button with Google Photo */}
+            {/* Formal Desktop Account/Sync Control */}
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="hidden lg:inline-flex items-center gap-2.5 ps-2 pe-3.5 py-1.5 rounded-full bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0071E3]/40 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+              className="hidden lg:inline-flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors"
             >
               <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="sm" />
               <span className="max-w-[160px] truncate">
                 {user ? (syncing ? dict.syncingNow : user.displayName || user.email) : dict.signIn}
               </span>
               {user?.emailVerified && (
-                <Cloud className="w-3.5 h-3.5 text-[#248A3D] dark:text-[#30D158] shrink-0" />
+                <Cloud className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               )}
             </button>
           </div>
@@ -1429,13 +1442,13 @@ export default function App() {
           )}
 
           {/* Subtle Legal / Privacy Footer */}
-          <footer className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#86868B]">
+          <footer className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span>{state.config.universityName.trim() || dict.appName}</span>
             <a
               href="./privacy.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors"
+              className="font-semibold text-slate-600 dark:text-slate-300 hover:text-[#1B365D] dark:hover:text-[#60A5FA] transition-colors"
             >
               {state.lang === 'ar'
                 ? 'سياسة الخصوصية · Privacy Policy'
@@ -1594,16 +1607,16 @@ export default function App() {
         onClose={() => setConfirmDialog(null)}
       />
 
-      {/* Apple-style Floating Toasts */}
+      {/* Executive Floating Toasts */}
       <div className="fixed bottom-20 lg:bottom-6 end-4 sm:end-6 z-50 flex flex-col gap-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#1D1D1F]/95 dark:bg-[#2C2C2E]/95 text-white text-xs font-bold shadow-xl backdrop-blur-md border border-white/[0.1]"
+            className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-md bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold shadow-lg border border-slate-700"
           >
-            {t.type === 'success' && <CheckCircle2 className="w-4 h-4 text-[#30D158] shrink-0" />}
-            {t.type === 'error' && <AlertCircle className="w-4 h-4 text-[#FF453A] shrink-0" />}
-            {t.type === 'info' && <Info className="w-4 h-4 text-[#2997FF] shrink-0" />}
+            {t.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+            {t.type === 'error' && <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />}
+            {t.type === 'info' && <Info className="w-4 h-4 text-blue-400 shrink-0" />}
             <span>{t.message}</span>
           </div>
         ))}

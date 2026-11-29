@@ -116,16 +116,16 @@ export function DegreePlanView({
 
   const statusTone = (c: PlanCourse, avail: boolean) => {
     if (c.status === 'completed')
-      return 'bg-[#248A3D]/10 dark:bg-[#30D158]/15 text-[#248A3D] dark:text-[#30D158]';
+      return 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50';
     if (c.status === 'current')
-      return 'bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF]';
+      return 'bg-blue-50 dark:bg-blue-950/40 text-[#1E40AF] dark:text-[#60A5FA] border-blue-200 dark:border-blue-900/50';
     if (c.status === 'withdrawn')
-      return 'bg-[#D70015]/10 dark:bg-[#FF453A]/15 text-[#D70015] dark:text-[#FF453A]';
+      return 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/50';
     if (c.status === 'retake')
-      return 'bg-[#FF9F0A]/15 text-[#B25000] dark:text-[#FF9F0A]';
+      return 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-900/50';
     if (!avail)
-      return 'bg-black/[0.05] dark:bg-white/[0.06] text-[#86868B]';
-    return 'bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]';
+      return 'bg-slate-100 dark:bg-slate-900 text-slate-400 border-slate-200 dark:border-slate-800';
+    return 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700';
   };
 
   const activeUploadedProfile = state.curriculumProfiles.find(
@@ -134,13 +134,13 @@ export function DegreePlanView({
 
   return (
     <div className="space-y-5">
-      {/* Contextual Plan Toolbar: Everything related to Degree Plan in one clean place */}
-      <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-5 space-y-4">
+      {/* Formal Contextual Plan Toolbar */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
         {activeUploadedProfile && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#248A3D]/8 dark:bg-[#30D158]/10 border border-[#248A3D]/20 dark:border-[#30D158]/25">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-emerald-200/80 dark:border-emerald-900/40">
             <div className="flex items-center gap-2 min-w-0">
-              <FileCheck2 className="w-4 h-4 text-[#248A3D] dark:text-[#30D158] shrink-0" />
-              <span className="text-xs font-bold text-[#248A3D] dark:text-[#30D158] shrink-0">
+              <FileCheck2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400 shrink-0">
                 {state.lang === 'ar'
                   ? 'الملف المرفوع:'
                   : state.lang === 'fr'
@@ -148,7 +148,7 @@ export function DegreePlanView({
                     : 'Uploaded file:'}
               </span>
               <span
-                className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate"
+                className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate"
                 dir="auto"
                 title={activeUploadedProfile.sourceFile}
               >
@@ -158,144 +158,147 @@ export function DegreePlanView({
             <button
               type="button"
               onClick={onOpenCurriculum}
-              className="text-[11px] font-bold text-[#0071E3] dark:text-[#2997FF] hover:underline shrink-0"
+              className="text-[11px] font-semibold text-[#1E40AF] dark:text-[#60A5FA] hover:underline shrink-0"
             >
               {dict.curriculumLibrary}
             </button>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenNewCourse}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{dict.newCourse}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenCurriculum}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
-              <span>{dict.curriculumLibrary}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenBulkImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>{dict.bulkImport}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onSharePlan}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{dict.sharePlan}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
-            </button>
-            {state.plan.length > 0 && (
+
+        <div className="p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={onClearPlan}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold transition-colors"
+                onClick={onOpenNewCourse}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-colors whitespace-nowrap"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{dict.clearCurrentPlan}</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>{dict.newCourse}</span>
               </button>
-            )}
-          </div>
-
-          <div className="inline-flex p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
-            <button
-              type="button"
-              onClick={() => onChangeViewMode('cards')}
-              className={`p-1.5 rounded-lg transition-colors ${
-                state.planViewMode === 'cards'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
-                  : 'text-[#86868B]'
-              }`}
-              aria-label="Cards view"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeViewMode('table')}
-              className={`p-1.5 rounded-lg transition-colors ${
-                state.planViewMode === 'table'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
-                  : 'text-[#86868B]'
-              }`}
-              aria-label="Table view"
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Search & Filter Row */}
-        <div className="flex flex-col md:flex-row md:items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={dict.searchPlaceholder}
-              className="w-full ps-10 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:border-[#0071E3] dark:focus:border-[#2997FF]"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterTabs.map((tab) => {
-              const active = state.planFilter === tab.id;
-              return (
+              <button
+                type="button"
+                onClick={onOpenCurriculum}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#1B365D] dark:text-[#60A5FA]" />
+                <span>{dict.curriculumLibrary}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenBulkImport}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors whitespace-nowrap"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{dict.bulkImport}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onSharePlan}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors whitespace-nowrap"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{dict.sharePlan}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExportCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>CSV</span>
+              </button>
+              {state.plan.length > 0 && (
                 <button
-                  key={tab.id}
                   type="button"
-                  onClick={() => onChangeFilter(tab.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 ${
-                    active
-                      ? 'bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F]'
-                      : 'bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
-                  }`}
+                  onClick={onClearPlan}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold transition-colors whitespace-nowrap"
                 >
-                  <span>{tab.label}</span>
-                  <span className="font-mono text-[11px] opacity-70">{tab.count}</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{dict.clearCurrentPlan}</span>
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="inline-flex p-0.5 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => onChangeViewMode('cards')}
+                className={`p-1.5 rounded-sm transition-colors ${
+                  state.planViewMode === 'cards'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-500'
+                }`}
+                aria-label="Cards view"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeViewMode('table')}
+                className={`p-1.5 rounded-sm transition-colors ${
+                  state.planViewMode === 'table'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-500'
+                }`}
+                aria-label="Table view"
+              >
+                <List className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Search & Filter Row */}
+          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row md:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={dict.searchPlaceholder}
+                className="w-full ps-9 pe-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {filterTabs.map((tab) => {
+                const active = state.planFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => onChangeFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 border whitespace-nowrap ${
+                      active
+                        ? 'bg-[#1B365D] dark:bg-[#2563EB] text-white border-[#1B365D] dark:border-[#2563EB]'
+                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="font-mono text-[11px] opacity-75 tabular-nums">{tab.count}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
 
       {/* Empty Plan State */}
       {state.plan.length === 0 ? (
-        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-10 text-center space-y-4">
-          <h3 className="text-base font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-10 text-center space-y-4">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
             {dict.emptyPlanTitle}
           </h3>
-          <p className="text-xs text-[#6E6E73] dark:text-[#86868B] max-w-md mx-auto">
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             {dict.emptyPlanDesc}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={onOpenCurriculum}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               <span>{dict.curriculumLibrary}</span>
@@ -303,7 +306,7 @@ export function DegreePlanView({
             <button
               type="button"
               onClick={onOpenNewCourse}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{dict.newCourse}</span>
@@ -311,8 +314,8 @@ export function DegreePlanView({
           </div>
         </section>
       ) : filtered.length === 0 ? (
-        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-8 text-center space-y-3">
-          <p className="text-sm font-semibold text-[#6E6E73] dark:text-[#86868B]">
+        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
             {dict.noMatchingCourses}
           </p>
           <button
@@ -321,18 +324,18 @@ export function DegreePlanView({
               setSearch('');
               onChangeFilter('all');
             }}
-            className="px-4 py-2 rounded-xl bg-[#0071E3] text-white text-xs font-bold"
+            className="px-4 py-2 rounded-md bg-[#1B365D] dark:bg-[#2563EB] text-white text-xs font-semibold"
           >
             {dict.showAllCourses}
           </button>
         </section>
       ) : state.planViewMode === 'table' ? (
         /* Table View */
-        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl overflow-hidden">
+        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">
               <thead>
-                <tr className="border-b border-black/[0.07] dark:border-white/[0.08] bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] text-[#6E6E73] dark:text-[#86868B]">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 text-slate-600 dark:text-slate-400">
                   <th className="px-4 py-3 font-bold text-start">{dict.codeCol}</th>
                   <th className="px-4 py-3 font-bold text-start">{dict.courseCol}</th>
                   <th className="px-4 py-3 font-bold text-start">{dict.creditsCol}</th>
@@ -341,27 +344,27 @@ export function DegreePlanView({
                   <th className="px-4 py-3 font-bold text-end">{dict.actionsCol}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
                 {filtered.map((course) => {
                   const avail = isCourseAvailable(course, completedKeys, completedCh, internshipCh);
                   return (
                     <tr
                       key={course.code}
-                      className="hover:bg-[#F5F5F7]/50 dark:hover:bg-white/[0.02] transition-colors"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
                     >
-                      <td className="px-4 py-3 font-mono font-bold text-[#0071E3] dark:text-[#2997FF] whitespace-nowrap">
+                      <td className="px-4 py-3 font-mono font-bold text-[#1E40AF] dark:text-[#60A5FA] whitespace-nowrap">
                         {course.code}
                         {course.isGateway && (
-                          <KeyRound className="w-3.5 h-3.5 inline ms-1.5 text-[#B25000] dark:text-[#FF9F0A]" />
+                          <KeyRound className="w-3.5 h-3.5 inline ms-1.5 text-amber-700 dark:text-amber-400" />
                         )}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                         {course.name}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[#6E6E73] dark:text-[#A1A1A6]">
+                      <td className="px-4 py-3 font-mono tabular-nums text-slate-600 dark:text-slate-400">
                         {course.ch}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[#6E6E73] dark:text-[#86868B]">
+                      <td className="px-4 py-3 font-mono text-slate-500 dark:text-slate-400">
                         {course.prereqs?.length ? course.prereqs.join(', ') : dict.prereqNone}
                       </td>
                       <td className="px-4 py-3">
@@ -370,7 +373,7 @@ export function DegreePlanView({
                           onChange={(e) =>
                             onChangeCourseStatus(course.code, e.target.value as CourseStatus)
                           }
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border border-black/[0.06] dark:border-white/[0.08] focus:outline-none ${statusTone(course, avail)}`}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border focus:outline-none ${statusTone(course, avail)}`}
                         >
                           <option value="remaining">{dict.statusRemaining}</option>
                           <option value="current">{dict.statusCurrent}</option>
@@ -383,7 +386,7 @@ export function DegreePlanView({
                         <button
                           type="button"
                           onClick={() => onEditCourse(course)}
-                          className="p-1.5 rounded-lg text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] me-1"
+                          className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 me-1"
                           title={dict.editLabel}
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -391,7 +394,7 @@ export function DegreePlanView({
                         <button
                           type="button"
                           onClick={() => onDeleteCourse(course.code)}
-                          className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                          className="p-1.5 rounded-md text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                           title={dict.deleteLabel}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -405,7 +408,7 @@ export function DegreePlanView({
           </div>
         </section>
       ) : (
-        /* Grouped Cards View */
+        /* Grouped Formal Cards View */
         <div className="space-y-6">
           {categories.map((cat) => {
             const list = filtered.filter((c) => c.cat === cat.id);
@@ -414,16 +417,16 @@ export function DegreePlanView({
 
             return (
               <section key={cat.id} className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {cat.label}
                   </h3>
-                  <span className="text-xs font-mono font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                  <span className="text-xs font-mono font-semibold tabular-nums text-slate-500 dark:text-slate-400">
                     {list.length} · {catCh} {dict.chUnit}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                   {list.map((course) => {
                     const avail = isCourseAvailable(
                       course,
@@ -436,38 +439,38 @@ export function DegreePlanView({
                     return (
                       <article
                         key={course.code}
-                        className={`bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-opacity ${
+                        className={`bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between gap-3 transition-colors hover:border-slate-300 dark:hover:border-slate-700 ${
                           locked ? 'opacity-70' : ''
                         }`}
                       >
                         <div className="space-y-2">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-bold font-mono text-[#0071E3] dark:text-[#2997FF]">
+                              <span className="text-xs font-bold font-mono text-[#1E40AF] dark:text-[#60A5FA]">
                                 {course.code}
                               </span>
-                              <span className="text-[11px] font-mono text-[#86868B]">
+                              <span className="text-[11px] font-mono text-slate-400">
                                 · {course.ch} {dict.chShort}
                               </span>
                               {course.isGateway && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B25000] dark:text-[#FF9F0A]">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
                                   <KeyRound className="w-3 h-3" />
                                   {course.unlocksCount}
                                 </span>
                               )}
                               {locked && (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#86868B]">
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-400">
                                   <Lock className="w-3 h-3" />
                                   {dict.statusLocked}
                                 </span>
                               )}
                             </div>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-0.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => onEditCourse(course)}
-                                className="p-1.5 rounded-lg text-[#6E6E73] dark:text-[#86868B] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                                className="p-1.5 rounded-md text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 aria-label="Edit course"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -475,7 +478,7 @@ export function DegreePlanView({
                               <button
                                 type="button"
                                 onClick={() => onDeleteCourse(course.code)}
-                                className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                                className="p-1.5 rounded-md text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                                 aria-label="Delete course"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -483,24 +486,24 @@ export function DegreePlanView({
                             </div>
                           </div>
 
-                          <h4 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                             {course.name}
                           </h4>
 
                           {course.prereqs && course.prereqs.length > 0 && (
-                            <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] font-mono">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                               {dict.prereqLabel}: {course.prereqs.join(', ')}
                             </p>
                           )}
                         </div>
 
-                        <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                        <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
                           <select
                             value={course.status}
                             onChange={(e) =>
                               onChangeCourseStatus(course.code, e.target.value as CourseStatus)
                             }
-                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border border-black/[0.06] dark:border-white/[0.08] focus:outline-none ${statusTone(course, avail)}`}
+                            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border focus:outline-none ${statusTone(course, avail)}`}
                           >
                             <option value="remaining">{dict.statusRemaining}</option>
                             <option value="current">{dict.statusCurrent}</option>
@@ -510,7 +513,7 @@ export function DegreePlanView({
                           </select>
 
                           {course.finalLetter && (
-                            <span className="text-xs font-extrabold font-mono text-[#248A3D] dark:text-[#30D158]">
+                            <span className="text-xs font-extrabold font-mono text-emerald-700 dark:text-emerald-400">
                               {course.finalLetter}
                             </span>
                           )}

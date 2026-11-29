@@ -100,6 +100,8 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
     return Math.min(max, Math.max(min, n));
   };
 
+  const stripUndefined = <T,>(arr: T[]): T[] => JSON.parse(JSON.stringify(arr || []));
+
   return {
     ownerId: user.uid,
     email: clampStr(user.email || '', 254),
@@ -123,13 +125,13 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
     plannerStartTerm: clampStr(state.plannerStartTerm, 32),
     plannerRegCh: clampNum(state.plannerRegCh, 0, 30, 12),
     plannerSumCh: clampNum(state.plannerSumCh, 0, 18, 6),
-    plan: (state.plan || []).slice(0, 250),
-    activeCourses: (state.activeCourses || []).slice(0, 30),
-    completedArchive: (state.completedArchive || []).slice(0, 250),
-    curriculumProfiles: (state.curriculumProfiles || []).slice(0, 20),
+    plan: stripUndefined((state.plan || []).slice(0, 250)),
+    activeCourses: stripUndefined((state.activeCourses || []).slice(0, 30)),
+    completedArchive: stripUndefined((state.completedArchive || []).slice(0, 250)),
+    curriculumProfiles: stripUndefined((state.curriculumProfiles || []).slice(0, 20)),
     activeCurriculumId: clampStr(state.activeCurriculumId || '', 128),
-    academicRecord: (state.academicRecord || []).slice(0, 250),
-    programs: (state.programs || []).slice(0, 30),
+    academicRecord: stripUndefined((state.academicRecord || []).slice(0, 250)),
+    programs: stripUndefined((state.programs || []).slice(0, 30)),
   };
 }
 

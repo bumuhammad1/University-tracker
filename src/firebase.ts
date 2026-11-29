@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   getAuth,
   GoogleAuthProvider,
+  linkWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -220,10 +222,59 @@ export async function loginWithEmail(email: string, password: string): Promise<U
   return cred.user;
 }
 
-export async function loginWithGoogle(): Promise<User> {
+export function resolveUserPhotoUrl(user: User | null): string {
+  if (!user) return '';
+  if (user.photoURL && user.photoURL.trim()) return user.photoURL.trim();
+  const fromProvider = user.providerData?.find((p) => p?.photoURL)?.photoURL;
+  return fromProvider ? fromProvider.trim() : '';
+}
+
+export async function loginWithGoogle(): Promise<{ user: User; photoURL: string }> {
   const provider = new GoogleAuthProvider();
+  provider.addScope('profile');
+  provider.addScope('email');
+  provider.setCustomParameters({ prompt: 'select_account' });
+
   const cred = await signInWithPopup(auth, provider);
-  return cred.user;
+  const info = getAdditionalUserInfo(cred);
+  const profilePic =
+    typeof info?.profile?.picture === 'string' ? info.profile.picture.trim() : '';
+  const resolvedPhoto = resolveUserPhotoUrl(cred.user) || profilePic;
+
+  if (resolvedPhoto && cred.user.photoURL !== resolvedPhoto) {
+    try {
+      await updateProfile(cred.user, { photoURL: resolvedPhoto });
+    } catch {
+      // Keep resolvedPhoto even if profile write fails
+    }
+  }
+  return { user: cred.user, photoURL: resolvedPhoto };
+}
+
+export async function linkGoogleAccount(): Promise<{ user: User; photoURL: string }> {
+  const current = auth.currentUser;
+  if (!current) {
+    return loginWithGoogle();
+  }
+  const provider = new GoogleAuthProvider();
+  provider.addScope('profile');
+  provider.addScope('email');
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  const cred = await linkWithPopup(current, provider);
+  const info = getAdditionalUserInfo(cred);
+  const profilePic =
+    typeof info?.profile?.picture === 'string' ? info.profile.picture.trim() : '';
+  const resolvedPhoto = resolveUserPhotoUrl(cred.user) || profilePic;
+
+  if (resolvedPhoto && cred.user.photoURL !== resolvedPhoto) {
+    try {
+      await updateProfile(cred.user, { photoURL: resolvedPhoto });
+    } catch {
+      // Non-fatal
+    }
+  }
+  return { user: cred.user, photoURL: resolvedPhoto };
 }
 
 export async function resetEmailPassword(email: string): Promise<void> {

@@ -18,6 +18,7 @@ import { UserAvatar } from './BrandElements';
 interface AuthModalProps {
   open: boolean;
   user: User | null;
+  userPhotoUrl?: string;
   lang: Language;
   dict: LocaleDict;
   syncing: boolean;
@@ -25,6 +26,7 @@ interface AuthModalProps {
   onEmailSignIn: (email: string, password: string) => Promise<void>;
   onEmailSignUp: (email: string, password: string, displayName: string) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
+  onLinkGoogle: () => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
   onResendVerification: () => Promise<void>;
   onRefreshUser: () => Promise<void>;
@@ -36,6 +38,7 @@ type AuthMode = 'signin' | 'signup' | 'reset';
 export function AuthModal({
   open,
   user,
+  userPhotoUrl,
   lang,
   dict,
   syncing,
@@ -43,6 +46,7 @@ export function AuthModal({
   onEmailSignIn,
   onEmailSignUp,
   onGoogleSignIn,
+  onLinkGoogle,
   onResetPassword,
   onResendVerification,
   onRefreshUser,
@@ -205,7 +209,7 @@ export function AuthModal({
           {user ? (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3.5">
-                <UserAvatar user={user} size="lg" />
+                <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                     {user.displayName || user.email}
@@ -295,6 +299,59 @@ export function AuthModal({
                         : 'Your data is private to your verified account and saves automatically.'}
                   </span>
                 </div>
+              )}
+
+              {!userPhotoUrl && !user.photoURL && !user.providerData?.some((p) => p?.photoURL) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setErrorMsg('');
+                    setInfoMsg('');
+                    try {
+                      await onLinkGoogle();
+                      setInfoMsg(
+                        lang === 'ar'
+                          ? 'تم ربط حساب Google وجلب صورتك الشخصية بنجاح.'
+                          : lang === 'fr'
+                            ? 'Compte Google associé et photo de profil importée.'
+                            : 'Google account linked and profile photo synced.'
+                      );
+                    } catch (err) {
+                      setErrorMsg(mapAuthError(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 transition-colors"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  <span>
+                    {lang === 'ar'
+                      ? 'ربط حساب Google لجلب الصورة الشخصية'
+                      : lang === 'fr'
+                        ? 'Associer Google pour importer la photo'
+                        : 'Link Google to sync profile photo'}
+                  </span>
+                </button>
               )}
 
               {infoMsg && (

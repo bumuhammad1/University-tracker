@@ -41,6 +41,7 @@ import {
 } from './data/defaultPlan';
 import {
   auth,
+  linkGoogleAccount,
   loadUserWorkspace,
   loginWithEmail,
   loginWithGoogle,
@@ -48,6 +49,7 @@ import {
   registerWithEmail,
   resendVerificationEmail,
   resetEmailPassword,
+  resolveUserPhotoUrl,
   saveUserWorkspace,
 } from './firebase';
 import { getLocale, isRtlLanguage } from './locales';
@@ -78,8 +80,8 @@ import {
 import {
   findKnownUniversityDomain,
   getFaviconLogoUrl,
-  isSafeLogoUrl,
   resolveUniversityLogo,
+  upgradeLegacyLogoUrl,
 } from './utils/universityLogo';
 
 function hydrateState(raw: unknown): AppState {
@@ -116,12 +118,11 @@ function hydrateState(raw: unknown): AppState {
       ? rawConfig.universityDomain
       : findKnownUniversityDomain(migratedUniName);
 
-  const hydratedLogo =
-    typeof rawConfig.universityLogo === 'string' && isSafeLogoUrl(rawConfig.universityLogo)
-      ? rawConfig.universityLogo
-      : autoDomain
-        ? getFaviconLogoUrl(autoDomain)
-        : '';
+  const hydratedLogo = upgradeLegacyLogoUrl(
+    typeof rawConfig.universityLogo === 'string' ? rawConfig.universityLogo : '',
+    autoDomain,
+    migratedUniName
+  );
 
   const config: UniversityConfig = {
     universityName: migratedUniName,
@@ -226,6 +227,7 @@ function loadInitialState(): AppState {
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadInitialState());
   const [user, setUser] = useState<User | null>(null);
+  const [userPhotoUrl, setUserPhotoUrl] = useState<string>('');
   const [authReady, setAuthReady] = useState(false);
   const [cloudLoaded, setCloudLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -282,10 +284,38 @@ export default function App() {
     }
   }, [state]);
 
+  // Automatically resolve university logo if universityName is set without a logo yet
+  useEffect(() => {
+    const uniName = state.config.universityName.trim();
+    if (!uniName || uniName.length < 3 || state.config.universityLogo) return;
+    let cancelled = false;
+    void resolveUniversityLogo(uniName, state.config.universityDomain).then((resolved) => {
+      if (!cancelled && resolved) {
+        setState((prev) => {
+          if (prev.config.universityName.trim() !== uniName || prev.config.universityLogo) {
+            return prev;
+          }
+          return {
+            ...prev,
+            config: {
+              ...prev.config,
+              universityDomain: resolved.domain || prev.config.universityDomain,
+              universityLogo: resolved.logoUrl,
+            },
+          };
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.config.universityName, state.config.universityDomain, state.config.universityLogo]);
+
   // Firebase Auth listener + load cloud workspace for verified users
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
+      setUserPhotoUrl(resolveUserPhotoUrl(nextUser));
       setAuthReady(true);
       if (nextUser && nextUser.emailVerified) {
         setSyncing(true);
@@ -1163,6 +1193,7 @@ export default function App() {
         config={state.config}
         dict={dict}
         user={user}
+        userPhotoUrl={userPhotoUrl}
         syncing={syncing}
         onSelectTab={(tab) => setState((prev) => ({ ...prev, activeTab: tab }))}
         onChangeLanguage={(lang) => setState((prev) => ({ ...prev, lang }))}
@@ -1215,7 +1246,7 @@ export default function App() {
               className="p-1 rounded-full bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]"
               aria-label={dict.account}
             >
-              <UserAvatar user={user} size="sm" />
+              <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="sm" />
             </button>
 
             <button
@@ -1253,7 +1284,8 @@ export default function App() {
                   onClick={async () => {
                     await reload(user);
                     if (auth.currentUser?.emailVerified) {
-                      setUser({ ...auth.currentUser } as User);
+                      setUser(auth.currentUser);
+                      setUserPhotoUrl(resolveUserPhotoUrl(auth.currentUser));
                       const remote = await loadUserWorkspace(auth.currentUser);
                       if (remote) {
                         skipNextCloudSave.current = true;
@@ -1292,7 +1324,7 @@ export default function App() {
               onClick={() => setAuthOpen(true)}
               className="hidden lg:inline-flex items-center gap-2.5 ps-2 pe-3.5 py-1.5 rounded-full bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0071E3]/40 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
             >
-              <UserAvatar user={user} size="sm" />
+              <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="sm" />
               <span className="max-w-[160px] truncate">
                 {user ? (syncing ? dict.syncingNow : user.displayName || user.email) : dict.signIn}
               </span>
@@ -1477,20 +1509,31 @@ export default function App() {
       <AuthModal
         open={authOpen}
         user={user}
+        userPhotoUrl={userPhotoUrl}
         lang={state.lang}
         dict={dict}
         syncing={syncing}
         onClose={() => setAuthOpen(false)}
         onEmailSignIn={async (email, pass) => {
-          await loginWithEmail(email, pass);
+          const signedIn = await loginWithEmail(email, pass);
+          setUserPhotoUrl(resolveUserPhotoUrl(signedIn));
           showToast(dict.signIn);
         }}
         onEmailSignUp={async (email, pass, name) => {
-          await registerWithEmail(email, pass, name);
+          const signedUp = await registerWithEmail(email, pass, name);
+          setUserPhotoUrl(resolveUserPhotoUrl(signedUp));
           showToast(dict.signUp);
         }}
         onGoogleSignIn={async () => {
-          await loginWithGoogle();
+          const res = await loginWithGoogle();
+          setUser(res.user);
+          setUserPhotoUrl(res.photoURL || resolveUserPhotoUrl(res.user));
+          showToast(dict.cloudSynced);
+        }}
+        onLinkGoogle={async () => {
+          const res = await linkGoogleAccount();
+          setUser(res.user);
+          setUserPhotoUrl(res.photoURL || resolveUserPhotoUrl(res.user));
           showToast(dict.cloudSynced);
         }}
         onResetPassword={async (email) => {
@@ -1500,10 +1543,11 @@ export default function App() {
           if (user) await resendVerificationEmail(user);
         }}
         onRefreshUser={async () => {
-          if (!user) return;
-          await reload(user);
+          if (!auth.currentUser) return;
+          await reload(auth.currentUser);
           if (auth.currentUser?.emailVerified) {
-            setUser({ ...auth.currentUser } as User);
+            setUser(auth.currentUser);
+            setUserPhotoUrl(resolveUserPhotoUrl(auth.currentUser));
             const remote = await loadUserWorkspace(auth.currentUser);
             if (remote) {
               skipNextCloudSave.current = true;
@@ -1515,6 +1559,7 @@ export default function App() {
         }}
         onSignOut={async () => {
           await logoutUser();
+          setUserPhotoUrl('');
           setCloudLoaded(false);
           showToast(dict.signOut, 'info');
         }}

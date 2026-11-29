@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -705,6 +705,44 @@ export function SettingsModal({
   const [fetchingLogo, setFetchingLogo] = useState(false);
   const [logoStatus, setLogoStatus] = useState<'idle' | 'found' | 'not_found'>('idle');
 
+  // Auto-resolve university logo automatically when typing any university name
+  useEffect(() => {
+    if (!open) return;
+    const name = draft.universityName.trim();
+    if (name.length < 3) return;
+    if (draft.universityLogo.startsWith('data:image/')) return;
+    const known = findKnownUniversityDomain(name);
+    if (known) return; // already handled instantaneously on change
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setFetchingLogo(true);
+      try {
+        const resolved = await resolveUniversityLogo(name, draft.universityDomain);
+        if (!cancelled && resolved) {
+          setDraft((prev) => {
+            if (prev.universityName.trim() !== name || prev.universityLogo.startsWith('data:image/')) {
+              return prev;
+            }
+            return {
+              ...prev,
+              universityDomain: resolved.domain || prev.universityDomain,
+              universityLogo: resolved.logoUrl,
+            };
+          });
+          setLogoStatus('found');
+        }
+      } finally {
+        if (!cancelled) setFetchingLogo(false);
+      }
+    }, 650);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, draft.universityName, draft.universityDomain, draft.universityLogo]);
+
   const handleUniversityNameChange = (val: string) => {
     const knownDomain = findKnownUniversityDomain(val);
     const hasManualUploadedLogo = draft.universityLogo.startsWith('data:image/');
@@ -716,6 +754,9 @@ export function SettingsModal({
         universityLogo: getFaviconLogoUrl(knownDomain),
       });
       setLogoStatus('found');
+    } else if (!hasManualUploadedLogo) {
+      setDraft({ ...draft, universityName: val, universityLogo: '', universityDomain: '' });
+      setLogoStatus('idle');
     } else {
       setDraft({ ...draft, universityName: val });
       setLogoStatus('idle');

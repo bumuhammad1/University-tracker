@@ -141,7 +141,57 @@ export function isSafeLogoUrl(url?: string): boolean {
 export function getFaviconLogoUrl(domain: string): string {
   const clean = cleanDomainInput(domain);
   if (!clean) return '';
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=128`;
+  return `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${clean}`)}&size=128`;
+}
+
+export function upgradeLegacyLogoUrl(
+  logoUrl?: string,
+  domain?: string,
+  universityName?: string
+): string {
+  const trimmed = (logoUrl || '').trim();
+  // Upgrade legacy google.com/s2/favicons URLs that return 404 for many .edu domains
+  if (trimmed.includes('google.com/s2/favicons')) {
+    try {
+      const parsed = new URL(trimmed);
+      const d = cleanDomainInput(parsed.searchParams.get('domain') || domain || '');
+      if (d) return getFaviconLogoUrl(d);
+    } catch {
+      // fall through
+    }
+  }
+  if (isSafeLogoUrl(trimmed)) return trimmed;
+  const fallbackDomain =
+    cleanDomainInput(domain || '') || findKnownUniversityDomain(universityName || '');
+  return fallbackDomain ? getFaviconLogoUrl(fallbackDomain) : '';
+}
+
+export function getLogoCandidateUrls(
+  logoUrl?: string,
+  domain?: string,
+  universityName?: string
+): string[] {
+  const candidates: string[] = [];
+  const pushUnique = (u: string) => {
+    if (u && isSafeLogoUrl(u) && !candidates.includes(u)) {
+      candidates.push(u);
+    }
+  };
+
+  const upgraded = upgradeLegacyLogoUrl(logoUrl, domain, universityName);
+  pushUnique(upgraded);
+
+  const cleanDomain =
+    cleanDomainInput(domain || '') || findKnownUniversityDomain(universityName || '');
+  if (cleanDomain) {
+    pushUnique(getFaviconLogoUrl(cleanDomain));
+    pushUnique(
+      `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${cleanDomain}`)}&size=128`
+    );
+    pushUnique(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(cleanDomain)}.ico`);
+  }
+
+  return candidates;
 }
 
 export function findKnownUniversityDomain(universityName: string): string {
@@ -160,6 +210,65 @@ export function findKnownUniversityDomain(universityName: string): string {
       if (normalized === normAlias || normalized.includes(normAlias)) {
         return uni.domain;
       }
+    }
+  }
+  return '';
+}
+
+async function queryWikidataOfficialDomain(
+  query: string,
+  wikiLang: 'ar' | 'en' | 'fr'
+): Promise<string> {
+  const searchUrl =
+    'https://www.wikidata.org/w/api.php?' +
+    new URLSearchParams({
+      action: 'wbsearchentities',
+      search: query,
+      language: wikiLang,
+      limit: '4',
+      format: 'json',
+      origin: '*',
+    }).toString();
+
+  const res = await fetch(searchUrl);
+  if (!res.ok) return '';
+  const data = (await res.json()) as {
+    search?: { id?: string; description?: string }[];
+  };
+  const items = data.search || [];
+  if (items.length === 0) return '';
+
+  const ids = items.map((x) => x.id).filter(Boolean) as string[];
+  if (ids.length === 0) return '';
+
+  const entUrl =
+    'https://www.wikidata.org/w/api.php?' +
+    new URLSearchParams({
+      action: 'wbgetentities',
+      ids: ids.join('|'),
+      props: 'claims',
+      format: 'json',
+      origin: '*',
+    }).toString();
+
+  const entRes = await fetch(entUrl);
+  if (!entRes.ok) return '';
+  const entData = (await entRes.json()) as {
+    entities?: Record<
+      string,
+      {
+        claims?: {
+          P856?: { mainsnak?: { datavalue?: { value?: string } } }[];
+        };
+      }
+    >;
+  };
+
+  for (const id of ids) {
+    const site = entData.entities?.[id]?.claims?.P856?.[0]?.mainsnak?.datavalue?.value;
+    if (site) {
+      const domain = cleanDomainInput(site);
+      if (domain) return domain;
     }
   }
   return '';
@@ -213,6 +322,15 @@ export async function resolveUniversityLogo(
 
   const isArabic = /[\u0600-\u06FF]/.test(q);
   try {
+    // 1. Query Wikidata for the university's official website domain (P856)
+    const wdDomain =
+      (await queryWikidataOfficialDomain(q, isArabic ? 'ar' : 'en')) ||
+      (await queryWikidataOfficialDomain(q, isArabic ? 'en' : 'fr'));
+    if (wdDomain) {
+      return { logoUrl: getFaviconLogoUrl(wdDomain), domain: wdDomain };
+    }
+
+    // 2. Fallback to Wikipedia thumbnail
     const primary = await queryWikipediaThumbnail(q, isArabic ? 'ar' : 'en');
     if (primary) return { logoUrl: primary, domain: '' };
     const secondary = await queryWikipediaThumbnail(q, isArabic ? 'en' : 'ar');

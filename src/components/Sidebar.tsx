@@ -21,6 +21,7 @@ interface SidebarProps {
   config: UniversityConfig;
   dict: LocaleDict;
   user: User | null;
+  userPhotoUrl?: string;
   syncing: boolean;
   onSelectTab: (tab: NavTab) => void;
   onChangeLanguage: (lang: Language) => void;
@@ -36,6 +37,7 @@ export function Sidebar({
   config,
   dict,
   user,
+  userPhotoUrl,
   syncing,
   onSelectTab,
   onChangeLanguage,
@@ -122,7 +124,7 @@ export function Sidebar({
             onClick={onOpenAuth}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] transition-colors text-start"
           >
-            <UserAvatar user={user} size="md" />
+            <UserAvatar user={user} photoUrlOverride={userPhotoUrl} size="md" />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                 {user ? user.displayName || user.email : dict.signIn}

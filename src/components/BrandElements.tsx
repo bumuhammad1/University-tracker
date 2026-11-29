@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, GraduationCap, Languages, UserCheck, UserCircle2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { LANGUAGE_OPTIONS } from '../locales';
 import type { Language, UniversityConfig } from '../types/academic';
-import { isSafeLogoUrl } from '../utils/universityLogo';
+import { getLogoCandidateUrls } from '../utils/universityLogo';
 
 export function UniversityLogoBadge({
   config,
@@ -12,12 +12,19 @@ export function UniversityLogoBadge({
   config: UniversityConfig;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const logoSrc = isSafeLogoUrl(config.universityLogo) ? config.universityLogo : '';
+  const candidates = useMemo(
+    () =>
+      getLogoCandidateUrls(config.universityLogo, config.universityDomain, config.universityName),
+    [config.universityLogo, config.universityDomain, config.universityName]
+  );
+  const candidatesKey = candidates.join('|');
+  const [candidateIdx, setCandidateIdx] = useState(0);
 
   useEffect(() => {
-    setImgFailed(false);
-  }, [logoSrc]);
+    setCandidateIdx(0);
+  }, [candidatesKey]);
+
+  const logoSrc = candidates[candidateIdx] || '';
 
   const boxClass =
     size === 'sm'
@@ -27,16 +34,17 @@ export function UniversityLogoBadge({
         : 'w-10 h-10 rounded-2xl';
   const iconClass = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
 
-  if (logoSrc && !imgFailed) {
+  if (logoSrc) {
     return (
       <div
         className={`${boxClass} bg-white border border-black/[0.08] dark:border-white/[0.14] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs`}
       >
         <img
+          key={logoSrc}
           src={logoSrc}
           alt={config.universityName || 'University logo'}
           referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
+          onError={() => setCandidateIdx((i) => i + 1)}
           className="w-full h-full object-contain rounded-lg"
         />
       </div>
@@ -52,19 +60,54 @@ export function UniversityLogoBadge({
   );
 }
 
+function buildAvatarCandidates(user: User | null, overridePhotoUrl?: string): string[] {
+  const rawList = [
+    overridePhotoUrl || '',
+    user?.photoURL || '',
+    ...(user?.providerData?.map((p) => p?.photoURL || '') || []),
+  ];
+  const out: string[] = [];
+  const pushUnique = (u: string) => {
+    const clean = u.trim();
+    if (clean && /^https:\/\//i.test(clean) && !out.includes(clean)) {
+      out.push(clean);
+    }
+  };
+
+  for (const raw of rawList) {
+    if (!raw) continue;
+    pushUnique(raw);
+    if (raw.includes('googleusercontent.com')) {
+      const normalized = raw.replace(/=s\d+(-c)?$/i, '=s128-c');
+      pushUnique(normalized);
+      const stripped = raw.replace(/=s\d+(-c)?$/i, '');
+      pushUnique(stripped);
+    }
+  }
+  return out;
+}
+
 export function UserAvatar({
   user,
+  photoUrlOverride,
   size = 'md',
 }: {
   user: User | null;
+  photoUrlOverride?: string;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const photoUrl = user?.photoURL || '';
+  const candidates = useMemo(
+    () => buildAvatarCandidates(user, photoUrlOverride),
+    [user, photoUrlOverride]
+  );
+  const key = candidates.join('|');
+  const [idx, setIdx] = useState(0);
 
   useEffect(() => {
-    setImgFailed(false);
-  }, [photoUrl]);
+    setIdx(0);
+  }, [key]);
+
+  const photoUrl = candidates[idx] || '';
 
   const boxClass =
     size === 'sm'
@@ -74,16 +117,17 @@ export function UserAvatar({
         : 'w-7 h-7 text-xs';
   const iconClass = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-4 h-4';
 
-  if (user && photoUrl && !imgFailed) {
+  if (user && photoUrl) {
     return (
       <div
         className={`${boxClass} rounded-full overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.14] bg-[#F5F5F7] dark:bg-[#1D1D1F]`}
       >
         <img
+          key={photoUrl}
           src={photoUrl}
           alt={user.displayName || user.email || 'Profile'}
           referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
+          onError={() => setIdx((i) => i + 1)}
           className="w-full h-full object-cover"
         />
       </div>

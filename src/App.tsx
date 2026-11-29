@@ -13,6 +13,7 @@ import {
 import { onAuthStateChanged, reload, type User } from 'firebase/auth';
 import { AuthModal } from './components/AuthModal';
 import { LanguageMenu, UniversityLogoBadge, UserAvatar } from './components/BrandElements';
+import { CompletedCoursesView } from './components/CompletedCoursesView';
 import { CourseDrawer } from './components/CourseDrawer';
 import { DashboardView } from './components/DashboardView';
 import { DegreePlanView } from './components/DegreePlanView';
@@ -168,7 +169,8 @@ function hydrateState(raw: unknown): AppState {
       data.activeTab === 'dashboard' ||
       data.activeTab === 'simulator' ||
       data.activeTab === 'plan' ||
-      data.activeTab === 'planner'
+      data.activeTab === 'planner' ||
+      data.activeTab === 'completed'
         ? data.activeTab
         : 'dashboard',
     planFilter:
@@ -696,6 +698,48 @@ export default function App() {
           : p
       ),
     }));
+
+    showToast(
+      state.lang === 'ar'
+        ? `تمت إعادة ${arch.code} إلى الفصل الحالي`
+        : state.lang === 'fr'
+          ? `${arch.code} remis dans le semestre en cours`
+          : `Moved ${arch.code} back to current semester for retake`
+    );
+  };
+
+  const handleRetakeLater = (code: string) => {
+    const arch = state.completedArchive.find(
+      (a) => normalizeCodeKey(a.code) === normalizeCodeKey(code)
+    );
+    if (!arch) return;
+
+    setState((prev) => ({
+      ...prev,
+      completedArchive: prev.completedArchive.filter(
+        (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
+      ),
+      plan: prev.plan.map((p) =>
+        normalizeCodeKey(p.code) === normalizeCodeKey(code)
+          ? {
+              ...p,
+              status: 'retake',
+              finalScore: null,
+              finalLetter: '',
+              finalPoints: null,
+            }
+          : p
+      ),
+    }));
+
+    showToast(
+      state.lang === 'ar'
+        ? `تمت جدولة ${arch.code} للإعادة في الخطة والمخطط`
+        : state.lang === 'fr'
+          ? `${arch.code} marqué à reprendre dans le planificateur`
+          : `Scheduled ${arch.code} for retake in Plan & Planner`,
+      'info'
+    );
   };
 
   const handleSavePlanCourse = (course: PlanCourse, originalCode?: string) => {
@@ -1100,6 +1144,7 @@ export default function App() {
     simulator: { title: dict.navSimulator, sub: dict.simulatorSub },
     plan: { title: dict.navPlan, sub: dict.planSub },
     planner: { title: dict.navPlanner, sub: dict.plannerSub },
+    completed: { title: dict.navCompleted, sub: dict.completedSub },
   };
 
   const drawerCourse =
@@ -1297,8 +1342,7 @@ export default function App() {
               onDeleteItem={handleDeleteItem}
               onUpdateAttendance={handleUpdateAttendance}
               onApproveCourse={handleApproveCourse}
-              onEditCompleted={(item) => setEditingCompleted(item)}
-              onUndoCompleted={handleUndoCompleted}
+              onOpenCompletedTab={() => setState((prev) => ({ ...prev, activeTab: 'completed' }))}
             />
           )}
 
@@ -1335,6 +1379,16 @@ export default function App() {
               }
               onChangeRegCh={(plannerRegCh) => setState((prev) => ({ ...prev, plannerRegCh }))}
               onChangeSumCh={(plannerSumCh) => setState((prev) => ({ ...prev, plannerSumCh }))}
+            />
+          )}
+
+          {state.activeTab === 'completed' && (
+            <CompletedCoursesView
+              state={state}
+              dict={dict}
+              onEditCompleted={(item) => setEditingCompleted(item)}
+              onRetakeNow={handleUndoCompleted}
+              onRetakeLater={handleRetakeLater}
             />
           )}
         </main>

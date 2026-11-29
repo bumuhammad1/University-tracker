@@ -1,7 +1,7 @@
 export type Language = 'ar' | 'en' | 'fr';
 export type ThemeMode = 'dark' | 'light';
 export type GradingScale = 'standard' | 'minus' | 'five';
-export type NavTab = 'dashboard' | 'simulator' | 'plan' | 'planner';
+export type NavTab = 'dashboard' | 'simulator' | 'plan' | 'planner' | 'completed';
 export type CourseCategory = 'university' | 'college' | 'major' | 'elective';
 export type CourseStatus = 'remaining' | 'current' | 'completed' | 'withdrawn' | 'retake';
 export type PlanFilter = 'all' | 'available' | 'current' | 'completed' | 'gateway';

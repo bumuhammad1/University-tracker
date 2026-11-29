@@ -229,6 +229,20 @@ export const ar = {
   targetGpaAchieved: 'تم الوصول للمعدل المستهدف بالفعل!',
   targetGpaImpossible: 'أعلى من الحد الأقصى الممكن للساعات المتبقية',
   targetGpaNoRemaining: 'أضف ساعات متبقية في خطتك لحساب المعدل المطلوب',
+  navCompleted: 'المواد المكتملة',
+  navShortCompleted: 'المكتملة',
+  completedSub: 'سجل جميع مقرراتك المنجزة — اضغط على أي بطاقة لعرض كامل التفاصيل أو إعادة دراسة المادة',
+  completedDetailsTitle: 'تفاصيل المقرر المكتمل',
+  retakeNowBtn: 'إعادة المادة الآن (الفصل الحالي)',
+  retakeLaterBtn: 'جدولة للإعادة في فصل قادم',
+  assessmentBreakdownLbl: 'تفاصيل التقييمات والدرجات',
+  gpaPointsLbl: 'نقاط المعدل',
+  allTermsFilter: 'جميع الفصول',
+  tapCardForDetails: 'اضغط للتفاصيل أو الإعادة',
+  noBreakdownSaved: 'تم اعتماد هذه المادة مباشرة من الخطة بدون تفصيل بنود تقييم.',
+  completedCountLbl: 'عدد المواد المكتملة',
+  completedChLbl: 'الساعات المنجزة',
+  avgScoreLbl: 'متوسط الدرجات',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

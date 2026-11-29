@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  CheckCircle2,
   Cloud,
   LayoutDashboard,
   Moon,
@@ -57,6 +58,7 @@ export function Sidebar({
     { id: 'simulator', label: dict.navSimulator, shortLabel: dict.navShortSim, icon: SlidersHorizontal },
     { id: 'plan', label: dict.navPlan, shortLabel: dict.navShortPlan, icon: Network },
     { id: 'planner', label: dict.navPlanner, shortLabel: dict.navShortPlanner, icon: CalendarClock },
+    { id: 'completed', label: dict.navCompleted, shortLabel: dict.navShortCompleted, icon: CheckCircle2 },
   ];
 
   return (
@@ -169,8 +171,8 @@ export function Sidebar({
       </aside>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 dark:bg-[#161617]/95 backdrop-blur-xl border-t border-black/[0.08] dark:border-white/[0.1] px-2 py-1.5">
-        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 dark:bg-[#161617]/95 backdrop-blur-xl border-t border-black/[0.08] dark:border-white/[0.1] px-1.5 py-1.5">
+        <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -179,14 +181,14 @@ export function Sidebar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-colors ${
                   active
                     ? 'text-[#0071E3] dark:text-[#2997FF]'
                     : 'text-[#6E6E73] dark:text-[#86868B]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="truncate">{item.shortLabel}</span>
+                <Icon className="w-[18px] h-[18px] shrink-0" />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
               </button>
             );
           })}

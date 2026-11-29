@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import {
+  ArrowUpRight,
   Award,
   CheckCircle2,
   Minus,
-  Pencil,
   Plus,
-  RotateCcw,
   SlidersHorizontal,
   Target,
   Trash2,
   X,
 } from 'lucide-react';
 import type { LocaleDict } from '../locales';
-import type { ActiveCourse, AppState, CompletedArchiveItem, OverallStats } from '../types/academic';
+import type { ActiveCourse, AppState, OverallStats } from '../types/academic';
 import { calcCourseMetrics } from '../utils/academicEngine';
 import { FreeNumberInput } from './FreeNumberInput';
 
@@ -32,8 +31,7 @@ interface SimulatorViewProps {
   onDeleteItem: (code: string, itemIndex: number) => void;
   onUpdateAttendance: (code: string, value: number) => void;
   onApproveCourse: (code: string) => void;
-  onEditCompleted: (item: CompletedArchiveItem) => void;
-  onUndoCompleted: (code: string) => void;
+  onOpenCompletedTab: () => void;
 }
 
 export function SimulatorView({
@@ -48,8 +46,7 @@ export function SimulatorView({
   onDeleteItem,
   onUpdateAttendance,
   onApproveCourse,
-  onEditCompleted,
-  onUndoCompleted,
+  onOpenCompletedTab,
 }: SimulatorViewProps) {
   const [targetGpa, setTargetGpa] = useState<number>(() =>
     Number((stats.maxGpa * 0.875).toFixed(2))
@@ -532,67 +529,29 @@ export function SimulatorView({
         </div>
       </section>
 
-      {/* Completed Archive */}
-      <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6">
-        <div className="mb-4">
-          <h3 className="text-base font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            {dict.archiveTitle}
-          </h3>
-          <p className="text-xs text-[#6E6E73] dark:text-[#86868B] mt-0.5">{dict.archiveSub}</p>
-        </div>
-
-        {state.completedArchive.length === 0 ? (
-          <p className="text-xs text-[#6E6E73] dark:text-[#86868B] py-4">{dict.archiveEmpty}</p>
-        ) : (
-          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-            {state.completedArchive.map((item) => (
-              <div
-                key={item.code}
-                className="py-3 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold font-mono text-[#0071E3] dark:text-[#2997FF]">
-                      {item.code}
-                    </span>
-                    <span className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                      {item.name}
-                    </span>
-                    <span className="text-[11px] font-mono text-[#86868B]">
-                      ({item.ch} {dict.chShort})
-                    </span>
-                  </div>
-                  {item.term && (
-                    <p className="text-[11px] text-[#86868B] mt-0.5">{item.term}</p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#248A3D]/10 dark:bg-[#30D158]/15 text-[#248A3D] dark:text-[#30D158] text-xs font-extrabold font-mono">
-                    {item.finalLetter || dict.passedNoGrade}
-                    {typeof item.finalScore === 'number' ? ` · ${item.finalScore}%` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onEditCompleted(item)}
-                    className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6]"
-                    title={dict.editLabel}
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUndoCompleted(item.code)}
-                    className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6]"
-                    title={dict.undoLabel}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+      {/* Shortcut to Dedicated Completed Courses Tab */}
+      <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#248A3D]/12 dark:bg-[#30D158]/15 text-[#248A3D] dark:text-[#30D158] flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
-        )}
+          <div className="min-w-0">
+            <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              {dict.navCompleted} ({state.completedArchive.length})
+            </h3>
+            <p className="text-xs text-[#6E6E73] dark:text-[#86868B] truncate">
+              {dict.completedSub}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenCompletedTab}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors shrink-0"
+        >
+          <span>{dict.navCompleted}</span>
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </button>
       </section>
     </div>
   );

@@ -126,8 +126,77 @@ export function SimulatorView({
   const absenceLimit = Number(state.config.absenceLimit) || 25;
   const minSafeAtt = Math.max(0, 100 - absenceLimit);
 
+  const getGpaColor = (gpa: number, hasData: boolean) => {
+    if (!hasData) return 'text-slate-400 dark:text-slate-500';
+    if (gpa >= stats.maxGpa * 0.75) return 'text-emerald-700 dark:text-emerald-400';
+    if (gpa >= stats.maxGpa * 0.5) return 'text-slate-600 dark:text-slate-300';
+    return 'text-red-700 dark:text-red-400';
+  };
+
   return (
     <div className="space-y-5">
+      {/* Executive GPA Projection Summary Strip */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-slate-800">
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {dict.semesterGpa}
+            </p>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span
+                className={`text-3xl font-extrabold font-mono tabular-nums ${getGpaColor(stats.semGpa, stats.semCh > 0)}`}
+              >
+                {stats.semGpa.toFixed(2)}
+              </span>
+              <span className="text-xs font-semibold text-slate-400 font-mono">
+                / {stats.maxGpa.toFixed(2)}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              {stats.semCh} {dict.enrolledChSuffix}
+            </p>
+          </div>
+
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {dict.cumulativeGpa}
+            </p>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span
+                className={`text-3xl font-extrabold font-mono tabular-nums ${getGpaColor(stats.cumGpa, stats.actualGpaCh + stats.semCh > 0)}`}
+              >
+                {stats.cumGpa.toFixed(2)}
+              </span>
+              <span className="text-xs font-semibold text-slate-400 font-mono">
+                / {stats.maxGpa.toFixed(2)}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              {stats.actualGpaCh + stats.semCh} {dict.calculatedChSuffix}
+            </p>
+          </div>
+
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {dict.currentCumulativeGpa}
+            </p>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span
+                className={`text-3xl font-extrabold font-mono tabular-nums ${getGpaColor(stats.actualCumGpa, stats.actualGpaCh > 0)}`}
+              >
+                {stats.actualCumGpa.toFixed(2)}
+              </span>
+              <span className="text-xs font-semibold text-slate-400 font-mono">
+                / {stats.maxGpa.toFixed(2)}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              {stats.actualGpaCh} {dict.calculatedChSuffix}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Top Course Selector Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">

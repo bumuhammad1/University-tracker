@@ -156,6 +156,8 @@ export interface OverallStats {
   semGpa: number;
   semCh: number;
   cumGpa: number;
+  actualCumGpa: number;
+  actualGpaCh: number;
   maxGpa: number;
 }
 

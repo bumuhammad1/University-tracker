@@ -165,8 +165,12 @@ export function calcOverallStats(state: AppState): OverallStats {
   const semGpa = semCh > 0 ? semPoints / semCh : 0;
   const prevCh = Number(state.prevCh) || 0;
   const prevGpa = Math.min(maxGpa, Number(state.prevGpa) || 0);
-  const totalGpaCh = prevCh + gradedCompletedCh + semCh;
-  const totalQualityPoints = prevCh * prevGpa + completedPoints + semPoints;
+  const actualGpaCh = prevCh + gradedCompletedCh;
+  const actualQualityPoints = prevCh * prevGpa + completedPoints;
+  const actualCumGpa = actualGpaCh > 0 ? actualQualityPoints / actualGpaCh : 0;
+
+  const totalGpaCh = actualGpaCh + semCh;
+  const totalQualityPoints = actualQualityPoints + semPoints;
   const cumGpa = totalGpaCh > 0 ? totalQualityPoints / totalGpaCh : 0;
 
   const totalTarget = Number(state.config.totalCh) || 120;
@@ -182,6 +186,8 @@ export function calcOverallStats(state: AppState): OverallStats {
     semGpa,
     semCh,
     cumGpa,
+    actualCumGpa,
+    actualGpaCh,
     maxGpa,
   };
 }

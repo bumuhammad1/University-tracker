@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Building2,
   Check,
   Download,
   FileCheck2,
@@ -674,39 +675,25 @@ export function BulkImportModal({
 
 export type SettingsTab = 'identity' | 'features' | 'data';
 
-/* 5. Organized 3-Tab Settings Modal — Identity & Logo, Features & Policy, Data & Backup */
-export function SettingsModal({
+/* 4b. Dedicated University Identity & Logo Modal (triggered from brand logo) */
+export function UniversityIdentityModal({
   open,
-  initialTab = 'identity',
   config,
-  uploadedCount,
-  planCount,
-  lastBackupAt,
   dict,
   onClose,
   onSave,
-  onExportJson,
-  onImportJson,
-  onExportCsv,
-  onDeleteAllFilesAndPlan,
-  onFullReset,
 }: {
   open: boolean;
-  initialTab?: SettingsTab;
   config: UniversityConfig;
-  uploadedCount: number;
-  planCount: number;
-  lastBackupAt: string | null;
   dict: LocaleDict;
   onClose: () => void;
-  onSave: (next: UniversityConfig) => void;
-  onExportJson: () => void;
-  onImportJson: (file: File) => void;
-  onExportCsv: () => void;
-  onDeleteAllFilesAndPlan: () => void;
-  onFullReset: () => void;
+  onSave: (
+    patch: Pick<
+      UniversityConfig,
+      'universityName' | 'universityDomain' | 'universityLogo' | 'collegeName' | 'majorName'
+    >
+  ) => void;
 }) {
-  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [draft, setDraft] = useState<UniversityConfig>(config);
   const [fetchingLogo, setFetchingLogo] = useState(false);
   const [logoStatus, setLogoStatus] = useState<'idle' | 'found' | 'not_found'>('idle');
@@ -815,6 +802,201 @@ export function SettingsModal({
     }
   };
 
+  return (
+    <ModalShell
+      open={open}
+      title={dict.universityIdentityTitle}
+      subtitle={dict.universityIdentitySub}
+      icon={<Building2 className="w-4 h-4" />}
+      maxWidth="max-w-lg"
+      onClose={onClose}
+    >
+      {/* University Logo Preview & Actions */}
+      <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-4">
+        <UniversityLogoBadge config={draft} size="lg" />
+        <div className="flex-1 min-w-0 space-y-2">
+          <div>
+            <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              {dict.universityLogoLbl}
+            </p>
+            {logoStatus === 'found' && (
+              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                {dict.logoAutoDetected}
+              </p>
+            )}
+            {logoStatus === 'not_found' && (
+              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                {dict.logoNotFound}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={fetchingLogo || (!draft.universityName.trim() && !draft.universityDomain.trim())}
+              onClick={() => void handleAutoFetchLogo()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-45 text-white text-[11px] font-semibold transition-colors"
+            >
+              {fetchingLogo ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Search className="w-3.5 h-3.5" />
+              )}
+              <span>{dict.fetchLogoBtn}</span>
+            </button>
+
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <ImagePlus className="w-3.5 h-3.5" />
+              <span>{dict.uploadLogoBtn}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  void handleLogoFileUpload(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+
+            {draft.universityLogo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft({ ...draft, universityLogo: '', universityDomain: '' });
+                  setLogoStatus('idle');
+                }}
+                className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+              >
+                {dict.removeLogoBtn}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* University, College, Major & Domain Fields */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            {dict.universityNameLbl}
+          </label>
+          <input
+            type="text"
+            value={draft.universityName}
+            onChange={(e) => handleUniversityNameChange(e.target.value)}
+            placeholder="جامعة لوسيل / Qatar University / جامعة الملك سعود / MIT"
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            {dict.collegeNameLbl}
+          </label>
+          <input
+            type="text"
+            value={draft.collegeName}
+            onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            {dict.majorNameLbl}
+          </label>
+          <input
+            type="text"
+            value={draft.majorName}
+            onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
+            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            {dict.universityDomainLbl}
+          </label>
+          <div className="relative">
+            <Globe className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
+            <input
+              type="text"
+              dir="ltr"
+              value={draft.universityDomain}
+              onChange={(e) => handleDomainChange(e.target.value)}
+              placeholder="lu.edu.qa / qu.edu.qa / ksu.edu.sa"
+              className="w-full ps-9 pe-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Save Row */}
+      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
+        >
+          {dict.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onSave({
+              universityName: draft.universityName.trim(),
+              universityDomain: draft.universityDomain.trim(),
+              universityLogo: draft.universityLogo,
+              collegeName: draft.collegeName.trim(),
+              majorName: draft.majorName.trim(),
+            });
+            onClose();
+          }}
+          className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold"
+        >
+          {dict.saveChanges}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* 5. Organized 3-Tab Settings Modal — Academic System, Features & Policy, Data & Backup */
+export function SettingsModal({
+  open,
+  initialTab = 'identity',
+  config,
+  uploadedCount,
+  planCount,
+  lastBackupAt,
+  dict,
+  onClose,
+  onSave,
+  onExportJson,
+  onImportJson,
+  onExportCsv,
+  onDeleteAllFilesAndPlan,
+  onFullReset,
+}: {
+  open: boolean;
+  initialTab?: SettingsTab;
+  config: UniversityConfig;
+  uploadedCount: number;
+  planCount: number;
+  lastBackupAt: string | null;
+  dict: LocaleDict;
+  onClose: () => void;
+  onSave: (next: UniversityConfig) => void;
+  onExportJson: () => void;
+  onImportJson: (file: File) => void;
+  onExportCsv: () => void;
+  onDeleteAllFilesAndPlan: () => void;
+  onFullReset: () => void;
+}) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [draft, setDraft] = useState<UniversityConfig>(config);
+
   const handleDegreeLevelChange = (level: DegreeLevel) => {
     setDraft((prev) => ({
       ...prev,
@@ -859,128 +1041,10 @@ export function SettingsModal({
         ))}
       </div>
 
-      {/* TAB 1: University Identity, Auto-Logo & Academic System */}
+      {/* TAB 1: Academic System Only (Degree Level, Total Graduation Credits, Grading Scale) */}
       {tab === 'identity' && (
         <div className="space-y-4">
-          {/* University Logo Preview & Actions */}
-          <div className="p-4 rounded-md bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-4">
-            <UniversityLogoBadge config={draft} size="lg" />
-            <div className="flex-1 min-w-0 space-y-2">
-              <div>
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  {dict.universityLogoLbl}
-                </p>
-                {logoStatus === 'found' && (
-                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                    {dict.logoAutoDetected}
-                  </p>
-                )}
-                {logoStatus === 'not_found' && (
-                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
-                    {dict.logoNotFound}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={fetchingLogo || (!draft.universityName.trim() && !draft.universityDomain.trim())}
-                  onClick={() => void handleAutoFetchLogo()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] disabled:opacity-45 text-white text-[11px] font-semibold transition-colors"
-                >
-                  {fetchingLogo ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Search className="w-3.5 h-3.5" />
-                  )}
-                  <span>{dict.fetchLogoBtn}</span>
-                </button>
-
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                  <ImagePlus className="w-3.5 h-3.5" />
-                  <span>{dict.uploadLogoBtn}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      void handleLogoFileUpload(e.target.files?.[0]);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-
-                {draft.universityLogo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft({ ...draft, universityLogo: '', universityDomain: '' });
-                      setLogoStatus('idle');
-                    }}
-                    className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                  >
-                    {dict.removeLogoBtn}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                {dict.universityNameLbl}
-              </label>
-              <input
-                type="text"
-                value={draft.universityName}
-                onChange={(e) => handleUniversityNameChange(e.target.value)}
-                placeholder="جامعة لوسيل / Qatar University / جامعة الملك سعود / MIT"
-                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                {dict.universityDomainLbl}
-              </label>
-              <div className="relative">
-                <Globe className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={draft.universityDomain}
-                  onChange={(e) => handleDomainChange(e.target.value)}
-                  placeholder="lu.edu.qa / qu.edu.qa / ksu.edu.sa"
-                  className="w-full ps-9 pe-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                {dict.collegeNameLbl}
-              </label>
-              <input
-                type="text"
-                value={draft.collegeName}
-                onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
-                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                {dict.majorNameLbl}
-              </label>
-              <input
-                type="text"
-                value={draft.majorName}
-                onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
-                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-              />
-            </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
                 {dict.degreeLevelLbl}

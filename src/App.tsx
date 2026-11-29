@@ -14,7 +14,6 @@ import { onAuthStateChanged, reload, type User } from 'firebase/auth';
 import { AuthModal } from './components/AuthModal';
 import { LanguageMenu, UniversityLogoBadge, UserAvatar } from './components/BrandElements';
 import { CompletedCoursesView } from './components/CompletedCoursesView';
-import { CourseDrawer } from './components/CourseDrawer';
 import { DashboardView } from './components/DashboardView';
 import { DegreePlanView } from './components/DegreePlanView';
 import {
@@ -25,6 +24,7 @@ import {
   EditCompletedModal,
   PlanCourseModal,
   SettingsModal,
+  UniversityIdentityModal,
   type SettingsTab,
 } from './components/Modals';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
@@ -233,13 +233,13 @@ export default function App() {
   const [cloudLoaded, setCloudLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
-  // Modals & Drawer state
-  const [drawerCode, setDrawerCode] = useState<string | null>(null);
+  // Modals state
   const [addActiveOpen, setAddActiveOpen] = useState(false);
   const [planCourseModalOpen, setPlanCourseModalOpen] = useState(false);
   const [editingPlanCourse, setEditingPlanCourse] = useState<PlanCourse | null>(null);
   const [editingCompleted, setEditingCompleted] = useState<CompletedArchiveItem | null>(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [universityModalOpen, setUniversityModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('identity');
   const [curriculumOpen, setCurriculumOpen] = useState(false);
@@ -1179,11 +1179,12 @@ export default function App() {
     completed: { title: dict.navCompleted, sub: dict.completedSub },
   };
 
-  const drawerCourse =
-    drawerCode
-      ? state.activeCourses.find((c) => normalizeCodeKey(c.code) === normalizeCodeKey(drawerCode)) ||
-        null
-      : null;
+  const uniCollegeLine = [
+    state.config.universityName.trim(),
+    state.config.collegeName.trim(),
+  ]
+    .filter(Boolean)
+    .join(' • ');
 
   const institutionalTrail = [
     state.config.universityName.trim(),
@@ -1210,6 +1211,7 @@ export default function App() {
         onToggleTheme={() =>
           setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
         }
+        onOpenUniversityIdentity={() => setUniversityModalOpen(true)}
         onOpenSettings={() => openSettingsModal('identity')}
         onOpenAuth={() => setAuthOpen(true)}
       />
@@ -1217,13 +1219,28 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="lg:ps-64 pb-24 lg:pb-12 min-h-screen flex flex-col">
         {/* Mobile Top Utility Bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setUniversityModalOpen(true)}
+            title={dict.universityIdentityTitle}
+            className="flex items-center gap-2.5 min-w-0 text-start rounded-md py-0.5 pe-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors"
+          >
             <UniversityLogoBadge config={state.config} size="sm" />
-            <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-              {state.config.universityName.trim() || dict.appName}
-            </span>
-          </div>
+            <div className="min-w-0 leading-tight">
+              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {dict.appName}
+              </div>
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {uniCollegeLine || dict.tapToSetUniversity}
+              </div>
+              {state.config.majorName.trim() && (
+                <div className="text-[9px] font-medium text-slate-400 dark:text-slate-500 truncate">
+                  {state.config.majorName.trim()}
+                </div>
+              )}
+            </div>
+          </button>
 
           <div className="flex items-center gap-1.5">
             <PWAInstallButton lang={state.lang} compact />
@@ -1359,19 +1376,26 @@ export default function App() {
               dict={dict}
               onUpdatePrevCh={(val) => setState((prev) => ({ ...prev, prevCh: val }))}
               onUpdatePrevGpa={(val) => setState((prev) => ({ ...prev, prevGpa: val }))}
-              onOpenCourseDrawer={(code) => setDrawerCode(code)}
               onOpenAddActiveCourse={() => setAddActiveOpen(true)}
               onOpenAddPlanCourse={() => {
                 setEditingPlanCourse(null);
                 setPlanCourseModalOpen(true);
               }}
               onOpenSimulator={() => setState((prev) => ({ ...prev, activeTab: 'simulator' }))}
+              onOpenCourseInSimulator={(code) =>
+                setState((prev) => ({ ...prev, activeTab: 'simulator', selectedSimCode: code }))
+              }
               onOpenPlanAvailable={() =>
                 setState((prev) => ({ ...prev, activeTab: 'plan', planFilter: 'available' }))
               }
               onOpenSettings={(tab) => openSettingsModal(tab || 'identity')}
               onOpenCurriculum={() => setCurriculumOpen(true)}
               onRegisterPlanCourse={handleRegisterPlanCourse}
+              onUpdateItem={handleUpdateItem}
+              onAddItem={handleAddItem}
+              onDeleteItem={handleDeleteItem}
+              onApproveCourse={handleApproveCourse}
+              onRemoveActiveCourse={handleRemoveActiveCourse}
               onUpdateAttendance={handleUpdateAttendance}
               onToggleExcuse={handleToggleExcuse}
               onUpdateExcuseNote={handleUpdateExcuseNote}
@@ -1462,17 +1486,6 @@ export default function App() {
 
       <OfflineBanner lang={state.lang} />
 
-      {/* Quick Course Drawer */}
-      <CourseDrawer
-        course={drawerCourse}
-        state={state}
-        dict={dict}
-        onClose={() => setDrawerCode(null)}
-        onUpdateItem={handleUpdateItem}
-        onUpdateAttendance={handleUpdateAttendance}
-        onApproveCourse={handleApproveCourse}
-      />
-
       {/* Modals */}
       <AddActiveCourseModal
         open={addActiveOpen}
@@ -1507,6 +1520,18 @@ export default function App() {
         dict={dict}
         onClose={() => setBulkImportOpen(false)}
         onImport={handleBulkImport}
+      />
+
+      <UniversityIdentityModal
+        key={universityModalOpen ? 'uni-identity-open' : 'uni-identity-closed'}
+        open={universityModalOpen}
+        config={state.config}
+        dict={dict}
+        onClose={() => setUniversityModalOpen(false)}
+        onSave={(patch) => {
+          setState((prev) => ({ ...prev, config: { ...prev.config, ...patch } }));
+          showToast(dict.saveChanges);
+        }}
       />
 
       <SettingsModal

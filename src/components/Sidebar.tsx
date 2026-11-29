@@ -28,6 +28,7 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleTheme: () => void;
+  onOpenUniversityIdentity: () => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
 }
@@ -44,13 +45,14 @@ export function Sidebar({
   onSelectTab,
   onChangeLanguage,
   onToggleTheme,
+  onOpenUniversityIdentity,
   onOpenSettings,
   onOpenAuth,
 }: SidebarProps) {
-  const brandTitle = config.universityName.trim() || dict.appName;
-  const subtitle = config.universityName.trim()
-    ? config.majorName.trim() || dict.appName
-    : dict.universalTagline;
+  const uniCollegeLine = [config.universityName.trim(), config.collegeName.trim()]
+    .filter(Boolean)
+    .join(' • ');
+  const majorLine = config.majorName.trim();
 
   const navItems: {
     id: NavTab;
@@ -69,20 +71,30 @@ export function Sidebar({
     <>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white dark:bg-[#111827] border-e border-slate-200 dark:border-slate-800 z-40">
-        {/* Brand with Auto-Fetched University Logo */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+        {/* Clickable Brand Block -> Opens University Identity & Logo Modal */}
+        <button
+          type="button"
+          onClick={onOpenUniversityIdentity}
+          title={dict.universityIdentityTitle}
+          className="w-full text-start px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 transition-colors group"
+        >
           <div className="flex items-center gap-3">
             <UniversityLogoBadge config={config} size="md" />
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate tracking-tight">
-                {brandTitle}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate tracking-tight group-hover:text-[#1B365D] dark:group-hover:text-[#60A5FA] transition-colors">
+                {dict.appName}
               </h1>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {subtitle}
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                {uniCollegeLine || dict.tapToSetUniversity}
               </p>
+              {majorLine && (
+                <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {majorLine}
+                </p>
+              )}
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Clean Formal Navigation + Settings */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">

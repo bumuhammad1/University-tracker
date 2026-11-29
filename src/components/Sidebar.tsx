@@ -6,6 +6,7 @@ import {
   Moon,
   Network,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
@@ -13,6 +14,7 @@ import type { User } from 'firebase/auth';
 import type { LocaleDict } from '../locales';
 import type { Language, NavTab, ThemeMode, UniversityConfig } from '../types/academic';
 import { LanguageMenu, UniversityLogoBadge, UserAvatar } from './BrandElements';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -169,6 +171,21 @@ export function Sidebar({
               )}
             </button>
           </div>
+          {/* In-App PWA Install Prompt (auto-hides when installed) */}
+          <PWAInstallButton lang={lang} />
+
+          {/* Subtle Privacy Policy Link */}
+          <a
+            href="./privacy.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-1.5 pt-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#86868B] hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors"
+          >
+            <ShieldCheck className="w-3 h-3 shrink-0" />
+            <span>
+              {lang === 'ar' ? 'سياسة الخصوصية' : lang === 'fr' ? 'Confidentialité' : 'Privacy Policy'}
+            </span>
+          </a>
         </div>
       </aside>
 

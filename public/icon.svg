@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#132242" />
+      <stop offset="100%" stop-color="#0071E3" />
+    </linearGradient>
+    <linearGradient id="capTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#30d158" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="408" cy="108" r="96" fill="#2997ff" opacity="0.14" />
+  <circle cx="110" cy="410" r="110" fill="#30d158" opacity="0.10" />
+  <!-- Graduation Cap -->
+  <g transform="translate(256 248)">
+    <!-- Cap Mortarboard -->
+    <polygon points="0,-104 152,-32 0,40 -152,-32" fill="url(#capTop)" />
+    <!-- Cap Base -->
+    <path d="M-92,8 L-92,70 C-92,98 -48,120 0,120 C48,120 92,98 92,70 L92,8 L0,52 Z" fill="#e2e8f0" />
+    <!-- Tassel Cord & Accent -->
+    <path d="M126,-19 L126,64" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" />
+    <circle cx="126" cy="76" r="16" fill="url(#accent)" />
+    <!-- Center Button -->
+    <circle cx="0" cy="-32" r="11" fill="#0071E3" />
+  </g>
+</svg>

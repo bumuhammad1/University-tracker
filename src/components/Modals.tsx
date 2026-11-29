@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Download,
+  FileCheck2,
   FileCode2,
   FilePlus2,
   FileSpreadsheet,
@@ -13,6 +14,8 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -32,10 +35,11 @@ import type {
   PlanCourse,
   UniversityConfig,
 } from '../types/academic';
+import { parseCurriculumText } from '../utils/academicEngine';
 import {
-  extractCurriculumFileText,
-  parseCurriculumText,
-} from '../utils/academicEngine';
+  extractCurriculumSmart,
+  type ExtractedPlanSummary,
+} from '../utils/curriculumExtractor';
 import {
   cleanDomainInput,
   findKnownUniversityDomain,
@@ -1189,6 +1193,19 @@ export function SettingsModal({
               </button>
             </div>
           </div>
+
+          {/* Privacy Policy Link */}
+          <div className="pt-1 flex items-center justify-between text-xs text-[#6E6E73] dark:text-[#86868B]">
+            <a
+              href="./privacy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>سياسة الخصوصية · Privacy Policy</span>
+            </a>
+          </div>
         </div>
       )}
 
@@ -1241,26 +1258,53 @@ export function CurriculumModal({
   onDeleteProfile: (id: string) => void;
 }) {
   const [university, setUniversity] = useState('');
+  const [college, setCollege] = useState('');
   const [major, setMajor] = useState('');
   const [parsedCourses, setParsedCourses] = useState<PlanCourse[]>([]);
   const [sourceFile, setSourceFile] = useState('');
   const [parsing, setParsing] = useState(false);
+  const [usedAi, setUsedAi] = useState(false);
+  const [extractError, setExtractError] = useState('');
+  const [planSummary, setPlanSummary] = useState<ExtractedPlanSummary | null>(null);
 
   const resetUpload = () => {
     setParsedCourses([]);
     setUniversity('');
+    setCollege('');
     setMajor('');
     setSourceFile('');
+    setUsedAi(false);
+    setExtractError('');
+    setPlanSummary(null);
   };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setParsing(true);
+    setExtractError('');
     setSourceFile(file.name);
+    setParsedCourses([]);
+    setPlanSummary(null);
+    setUsedAi(false);
+
     try {
-      const text = await extractCurriculumFileText(file);
-      const courses = parseCurriculumText(text);
-      setParsedCourses(courses);
+      const result = await extractCurriculumSmart(file);
+      if (result.university) setUniversity(result.university);
+      if (result.college) setCollege(result.college);
+      if (result.major) setMajor(result.major);
+      setUsedAi(result.usedAi);
+      setPlanSummary(result.summary);
+      setParsedCourses(result.courses);
+
+      if (result.courses.length === 0) {
+        setExtractError(
+          'تم رفع الملف ولكن لم يتم التعرف على مقررات تلقائياً (قد يكون الملف صورة ممسوحة ضوئياً أو فارغاً). يمكنك تجربة ملف PDF نصي أو CSV أو إدخال المواد يدوياً.'
+        );
+      }
+    } catch {
+      setExtractError(
+        'تعذر قراءة هذا الملف. تأكد أنه بصيغة PDF أو صورة واضحة أو CSV/TXT وحاول مجدداً.'
+      );
     } finally {
       setParsing(false);
     }
@@ -1271,7 +1315,7 @@ export function CurriculumModal({
     const profile: CurriculumProfile = {
       id: `custom_${Date.now()}`,
       university: university.trim() || sourceFile,
-      college: '',
+      college: college.trim(),
       major: major.trim() || `${parsedCourses.length} ${dict.coursesWord}`,
       sourceFile,
       importedAt: new Date().toISOString(),
@@ -1293,16 +1337,20 @@ export function CurriculumModal({
     >
       {/* Upload Any University Curriculum File */}
       <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {dict.uploadCurriculumLbl}
           </span>
           <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold cursor-pointer">
-            <Upload className="w-3.5 h-3.5" />
-            <span>{parsing ? '...' : 'PDF / CSV / TXT'}</span>
+            {parsing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <span>{parsing ? 'جاري التحليل...' : 'PDF / صورة / CSV / TXT'}</span>
             <input
               type="file"
-              accept=".pdf,.csv,.txt"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt"
               className="hidden"
               onChange={(e) => {
                 void handleFile(e.target.files?.[0]);
@@ -1312,14 +1360,64 @@ export function CurriculumModal({
           </label>
         </div>
 
+        {/* Always display uploaded file name clearly as soon as a file is uploaded */}
+        {sourceFile && (
+          <div className="px-3 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              {parsing ? (
+                <Loader2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF] animate-spin shrink-0" />
+              ) : (
+                <FileCheck2 className="w-4 h-4 text-[#248A3D] dark:text-[#30D158] shrink-0" />
+              )}
+              <div className="min-w-0">
+                <p className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                  {parsing ? `جاري قراءة الملف: ${sourceFile}` : `تم رفع الملف: ${sourceFile}`}
+                </p>
+                {!parsing && parsedCourses.length > 0 && (
+                  <p className="text-[11px] text-[#248A3D] dark:text-[#30D158] font-semibold flex items-center gap-1 mt-0.5">
+                    {usedAi && <Sparkles className="w-3 h-3 shrink-0" />}
+                    <span>
+                      تم استخراج {parsedCourses.length} {dict.coursesWord} بنجاح
+                    </span>
+                  </p>
+                )}
+              </div>
+            </div>
+            {!parsing && (
+              <button
+                type="button"
+                onClick={resetUpload}
+                className="p-1.5 rounded-lg text-[#86868B] hover:text-[#D70015] dark:hover:text-[#FF453A] shrink-0"
+                title={dict.discardFile}
+                aria-label={dict.discardFile}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {extractError && (
+          <div className="p-3 rounded-xl bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-xs font-medium text-[#B25000] dark:text-[#FF9F0A]">
+            {extractError}
+          </div>
+        )}
+
         {parsedCourses.length > 0 && (
-          <div className="space-y-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="space-y-3 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <input
                 type="text"
                 value={university}
                 onChange={(e) => setUniversity(e.target.value)}
                 placeholder={dict.universityNameLbl}
+                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={college}
+                onChange={(e) => setCollege(e.target.value)}
+                placeholder={dict.collegeNameLbl}
                 className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
               />
               <input
@@ -1330,6 +1428,34 @@ export function CurriculumModal({
                 className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
               />
             </div>
+
+            {/* Analytical Plan Summary from Multimodal Extraction */}
+            {planSummary &&
+              (planSummary.duration_and_load ||
+                planSummary.credits_breakdown.length > 0 ||
+                planSummary.structural_notes.length > 0) && (
+                <div className="p-3 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.07] dark:border-white/[0.08] space-y-2 text-[11px]">
+                  {planSummary.duration_and_load && (
+                    <p className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      {planSummary.duration_and_load}
+                    </p>
+                  )}
+                  {planSummary.credits_breakdown.length > 0 && (
+                    <p className="text-[#6E6E73] dark:text-[#A1A1A6]">
+                      {planSummary.credits_breakdown.join(' · ')}
+                    </p>
+                  )}
+                  {planSummary.structural_notes.length > 0 && (
+                    <div className="pt-1 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1">
+                      {planSummary.structural_notes.map((note, idx) => (
+                        <p key={idx} className="text-[#B25000] dark:text-[#FF9F0A] font-medium">
+                          • {note}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
             {/* Interactive Extracted Courses Preview */}
             <div className="space-y-1.5">

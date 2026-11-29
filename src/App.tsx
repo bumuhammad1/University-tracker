@@ -27,6 +27,7 @@ import {
   SettingsModal,
   type SettingsTab,
 } from './components/Modals';
+import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { SemesterPlannerView } from './components/SemesterPlannerView';
 import { Sidebar } from './components/Sidebar';
 import { SimulatorView } from './components/SimulatorView';
@@ -326,8 +327,8 @@ export default function App() {
             setState((prev) => hydrateState({ ...prev, ...remote }));
           }
           setCloudLoaded(true);
-        } catch (err) {
-          console.error('Failed loading cloud workspace:', err);
+        } catch {
+          // Non-fatal: continue with local data until network/auth recovers
         } finally {
           setSyncing(false);
         }
@@ -350,8 +351,8 @@ export default function App() {
       setSyncing(true);
       try {
         await saveUserWorkspace(user, state);
-      } catch (err) {
-        console.error('Failed saving cloud workspace:', err);
+      } catch {
+        // Handled silently in background; local backup remains intact
       } finally {
         setSyncing(false);
       }
@@ -906,6 +907,7 @@ export default function App() {
         config: {
           ...prev.config,
           universityName: nextUniName,
+          collegeName: profile.college || prev.config.collegeName,
           majorName: profile.major,
           degreeLevel: isShortDegree ? 'master' : prev.config.degreeLevel,
           totalCh,
@@ -1102,8 +1104,8 @@ export default function App() {
       setSyncing(true);
       try {
         await saveUserWorkspace(user, nextState);
-      } catch (err) {
-        console.error('Immediate cloud sync failed:', err);
+      } catch {
+        // Handled cleanly; local state updated
       } finally {
         setSyncing(false);
       }
@@ -1216,6 +1218,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <PWAInstallButton lang={state.lang} compact />
+
             {/* Single Clean Language Icon Dropdown */}
             <LanguageMenu
               lang={state.lang}
@@ -1423,8 +1427,27 @@ export default function App() {
               onRetakeLater={handleRetakeLater}
             />
           )}
+
+          {/* Subtle Legal / Privacy Footer */}
+          <footer className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#86868B]">
+            <span>{state.config.universityName.trim() || dict.appName}</span>
+            <a
+              href="./privacy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors"
+            >
+              {state.lang === 'ar'
+                ? 'سياسة الخصوصية · Privacy Policy'
+                : state.lang === 'fr'
+                  ? 'Politique de confidentialité · Privacy Policy'
+                  : 'Privacy Policy · سياسة الخصوصية'}
+            </a>
+          </footer>
         </main>
       </div>
+
+      <OfflineBanner lang={state.lang} />
 
       {/* Quick Course Drawer */}
       <CourseDrawer

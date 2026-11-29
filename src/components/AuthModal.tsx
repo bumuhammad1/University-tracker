@@ -106,7 +106,42 @@ export function AuthModal({
           ? 'La fenêtre de connexion a été fermée.'
           : 'Sign-in window was closed before completing.';
     }
-    return raw;
+    if (raw.includes('auth/popup-blocked')) {
+      return lang === 'ar'
+        ? 'قام المتصفح بحظر النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.'
+        : lang === 'fr'
+          ? 'La fenêtre pop-up a été bloquée par le navigateur.'
+          : 'Pop-up window was blocked by your browser. Please allow pop-ups and try again.';
+    }
+    if (raw.includes('auth/unauthorized-domain')) {
+      return lang === 'ar'
+        ? 'هذا النطاق غير مضاف بعد في إعدادات Firebase (Authorized Domains).'
+        : lang === 'fr'
+          ? 'Ce domaine n’est pas encore autorisé dans Firebase Authentication.'
+          : 'This domain is not yet authorized in Firebase Authentication settings.';
+    }
+    if (
+      raw.includes('auth/credential-already-in-use') ||
+      raw.includes('auth/provider-already-linked')
+    ) {
+      return lang === 'ar'
+        ? 'حساب Google مرتبط بالفعل. جرّب تسجيل الخروج ثم الدخول عبر Google مباشرة.'
+        : lang === 'fr'
+          ? 'Ce compte Google est déjà associé. Connectez-vous directement avec Google.'
+          : 'This Google account is already linked. Try signing in directly with Google.';
+    }
+    if (raw.includes('auth/network-request-failed')) {
+      return lang === 'ar'
+        ? 'تعذر الاتصال بالشبكة. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.'
+        : lang === 'fr'
+          ? 'Erreur réseau. Vérifiez votre connexion Internet.'
+          : 'Network error. Please check your internet connection and try again.';
+    }
+    return lang === 'ar'
+      ? 'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.'
+      : lang === 'fr'
+        ? 'Une erreur est survenue lors de la connexion. Veuillez réessayer.'
+        : 'Unable to complete sign-in right now. Please try again.';
   };
 
   const handleSubmit = async (e: FormEvent) => {

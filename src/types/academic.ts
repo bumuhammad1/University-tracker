@@ -1,6 +1,6 @@
-export type Language = 'ar' | 'en';
+export type Language = 'ar' | 'en' | 'fr';
 export type ThemeMode = 'dark' | 'light';
-export type GradingScale = 'standard' | 'minus';
+export type GradingScale = 'standard' | 'minus' | 'five';
 export type NavTab = 'dashboard' | 'simulator' | 'plan' | 'planner';
 export type CourseCategory = 'university' | 'college' | 'major' | 'elective';
 export type CourseStatus = 'remaining' | 'current' | 'completed' | 'withdrawn' | 'retake';
@@ -9,8 +9,7 @@ export type PlanViewMode = 'cards' | 'table';
 
 export interface AssessmentItem {
   id: string;
-  nameAr: string;
-  nameEn: string;
+  name: string;
   weight: number;
   max: number;
   score: number;
@@ -19,20 +18,17 @@ export interface AssessmentItem {
 
 export interface ActiveCourse {
   code: string;
-  nameAr: string;
-  nameEn: string;
+  name: string;
   ch: number;
   attendance: number;
   pendingExcuse: boolean;
-  excuseNoteAr: string;
-  excuseNoteEn: string;
+  excuseNote: string;
   items: AssessmentItem[];
 }
 
 export interface PlanCourse {
   code: string;
-  nameAr: string;
-  nameEn: string;
+  name: string;
   ch: number;
   cat: CourseCategory;
   prereqs: string[];
@@ -48,8 +44,7 @@ export interface PlanCourse {
 
 export interface CompletedArchiveItem {
   code: string;
-  nameAr: string;
-  nameEn: string;
+  name: string;
   ch: number;
   finalScore: number | null;
   finalLetter: string;
@@ -61,15 +56,13 @@ export interface CompletedArchiveItem {
 export interface CurriculumProfile {
   id: string;
   university: string;
-  universityEn?: string;
   college: string;
   major: string;
-  majorEn?: string;
   sourceFile: string;
   importedAt: string;
   courses: PlanCourse[];
   sharedCourseCodes?: string[];
-  isBuiltIn?: boolean;
+  isTemplate?: boolean;
 }
 
 export interface AcademicRecordCourse {
@@ -99,10 +92,9 @@ export interface AcademicProgram {
 }
 
 export interface UniversityConfig {
-  uniNameAr: string;
-  uniNameEn: string;
-  majorNameAr: string;
-  majorNameEn: string;
+  universityName: string;
+  collegeName: string;
+  majorName: string;
   totalCh: number;
   scale: GradingScale;
   internshipCh: number;
@@ -117,9 +109,8 @@ export interface AppState {
   planFilter: PlanFilter;
   planViewMode: PlanViewMode;
   selectedSimCode: string;
-  privacyMode: boolean;
   curriculumProfiles: CurriculumProfile[];
-  activeCurriculumId: string | null;
+  activeCurriculumId: string;
   academicRecord: AcademicRecordCourse[];
   programs: AcademicProgram[];
   activeProgramId: string | null;
@@ -138,6 +129,7 @@ export interface AppState {
 export interface GradeInfo {
   letter: string;
   points: number;
+  maxScale: number;
   colorClass: string;
 }
 
@@ -158,6 +150,7 @@ export interface OverallStats {
   semGpa: number;
   semCh: number;
   cumGpa: number;
+  maxGpa: number;
 }
 
 export interface ToastItem {

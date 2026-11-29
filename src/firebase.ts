@@ -1,0 +1,227 @@
+import { initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  getDocFromServer,
+  getFirestore,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+import type { AppState } from './types/academic';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error:', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Required startup connection validation check
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+void testConnection();
+
+// Enforce strict blueprint payload bounds prior to Firestore mutation
+function sanitizeWorkspaceData(state: AppState, user: User) {
+  const clampStr = (val: unknown, max: number) => String(val ?? '').trim().slice(0, max);
+  const clampNum = (val: unknown, min: number, max: number, fallback: number) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+
+  return {
+    ownerId: user.uid,
+    email: clampStr(user.email || '', 254),
+    displayName: clampStr(user.displayName || '', 120),
+    lang: state.lang === 'en' || state.lang === 'fr' ? state.lang : 'ar',
+    theme: state.theme === 'light' ? 'light' : 'dark',
+    config: {
+      universityName: clampStr(state.config.universityName, 160),
+      collegeName: clampStr(state.config.collegeName, 160),
+      majorName: clampStr(state.config.majorName, 160),
+      totalCh: clampNum(state.config.totalCh, 1, 400, 120),
+      scale:
+        state.config.scale === 'minus' || state.config.scale === 'five'
+          ? state.config.scale
+          : 'standard',
+      internshipCh: clampNum(state.config.internshipCh, 0, 400, 75),
+      absenceLimit: clampNum(state.config.absenceLimit, 0, 100, 25),
+    },
+    prevCh: clampNum(state.prevCh, 0, 400, 0),
+    prevGpa: clampNum(state.prevGpa, 0, 5, 0),
+    plannerStartTerm: clampStr(state.plannerStartTerm, 32),
+    plannerRegCh: clampNum(state.plannerRegCh, 0, 30, 12),
+    plannerSumCh: clampNum(state.plannerSumCh, 0, 18, 6),
+    plan: (state.plan || []).slice(0, 250),
+    activeCourses: (state.activeCourses || []).slice(0, 30),
+    completedArchive: (state.completedArchive || []).slice(0, 250),
+    curriculumProfiles: (state.curriculumProfiles || []).slice(0, 20),
+    activeCurriculumId: clampStr(state.activeCurriculumId || '', 128),
+    academicRecord: (state.academicRecord || []).slice(0, 250),
+    programs: (state.programs || []).slice(0, 30),
+  };
+}
+
+export async function loadUserWorkspace(
+  user: User
+): Promise<Partial<AppState> | null> {
+  if (!user.emailVerified) return null;
+  const path = `users/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      lang: data.lang,
+      theme: data.theme,
+      config: data.config,
+      prevCh: data.prevCh,
+      prevGpa: data.prevGpa,
+      plannerStartTerm: data.plannerStartTerm,
+      plannerRegCh: data.plannerRegCh,
+      plannerSumCh: data.plannerSumCh,
+      plan: data.plan,
+      activeCourses: data.activeCourses,
+      completedArchive: data.completedArchive,
+      curriculumProfiles: data.curriculumProfiles,
+      activeCurriculumId: data.activeCurriculumId,
+      academicRecord: data.academicRecord,
+      programs: data.programs,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveUserWorkspace(user: User, state: AppState): Promise<void> {
+  if (!user.emailVerified) return;
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+  const sanitized = sanitizeWorkspaceData(state, user);
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        ...sanitized,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const { ownerId: _ignoredOwner, ...updatableFields } = sanitized;
+      await updateDoc(ref, {
+        ...updatableFields,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function registerWithEmail(
+  email: string,
+  password: string,
+  displayName: string
+): Promise<User> {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (displayName.trim()) {
+    await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
+  }
+  await sendEmailVerification(cred.user);
+  return cred.user;
+}
+
+export async function loginWithEmail(email: string, password: string): Promise<User> {
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return cred.user;
+}
+
+export async function loginWithGoogle(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  const cred = await signInWithPopup(auth, provider);
+  return cred.user;
+}
+
+export async function resetEmailPassword(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendVerificationEmail(user: User): Promise<void> {
+  await sendEmailVerification(user);
+}
+
+export async function logoutUser(): Promise<void> {
+  await signOut(auth);
+}

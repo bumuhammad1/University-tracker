@@ -1,28 +1,20 @@
 import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Check,
   Download,
   FileCode2,
+  FilePlus2,
   FileSpreadsheet,
   FolderOpen,
-  Moon,
   Plus,
   Settings,
-  ShieldCheck,
-  Sun,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import {
-  BUILTIN_LUSAIL_PROFILE,
-  createAssessmentPreset,
-  getDefaultTermLabel,
-  UNIVERSITY_PRESETS,
-} from '../data/defaultPlan';
-import type { I18nDict } from '../data/i18n';
+import { createAssessmentPreset, STARTER_TEMPLATES } from '../data/defaultPlan';
+import type { LocaleDict } from '../locales';
 import type {
   ActiveCourse,
   AppState,
@@ -30,54 +22,67 @@ import type {
   CompletedArchiveItem,
   ConfirmModalState,
   CourseCategory,
-  CourseStatus,
+  CurriculumProfile,
   GradingScale,
   PlanCourse,
   UniversityConfig,
 } from '../types/academic';
 import {
   extractCurriculumFileText,
-  getGradeInfo,
   parseCurriculumText,
 } from '../utils/academicEngine';
+import { FreeNumberInput } from './FreeNumberInput';
 
 function ModalShell({
   open,
   title,
   subtitle,
-  onClose,
+  icon,
   maxWidth = 'max-w-lg',
+  onClose,
   children,
 }: {
   open: boolean;
   title: string;
   subtitle?: string;
-  onClose: () => void;
+  icon?: ReactNode;
   maxWidth?: string;
+  onClose: () => void;
   children: ReactNode;
 }) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md"
+      onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden`}
+        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden`}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-white/[0.08] flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{title}</h3>
-            {subtitle && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+        <div className="px-6 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {icon && (
+              <div className="w-8 h-8 rounded-xl bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0">
+                {icon}
+              </div>
             )}
+            <div className="min-w-0">
+              <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                {title}
+              </h3>
+              {subtitle && (
+                <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] truncate">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] flex items-center justify-center text-[#6E6E73] dark:text-[#86868B] shrink-0"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -88,433 +93,490 @@ function ModalShell({
   );
 }
 
-/* ============================================================================
-   1. ADD ACTIVE SEMESTER COURSE MODAL
-============================================================================ */
+/* 1. Add Active Semester Course Modal */
 export function AddActiveCourseModal({
   open,
   state,
   dict,
   onClose,
-  onAdd,
-  onToast,
+  onSave,
 }: {
   open: boolean;
   state: AppState;
-  dict: I18nDict;
+  dict: LocaleDict;
   onClose: () => void;
-  onAdd: (course: ActiveCourse) => void;
-  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onSave: (course: ActiveCourse) => void;
 }) {
-  const isAr = state.lang === 'ar';
   const [selectedPlanCode, setSelectedPlanCode] = useState('');
   const [code, setCode] = useState('');
-  const [nameAr, setNameAr] = useState('');
-  const [nameEn, setNameEn] = useState('');
+  const [name, setName] = useState('');
   const [ch, setCh] = useState(3);
-  const [template, setTemplate] = useState('standard');
-  const [items, setItems] = useState<AssessmentItem[]>(() => createAssessmentPreset('standard'));
-
-  const activeCodes = new Set(state.activeCourses.map((c) => c.code.toUpperCase()));
-  const eligiblePlanCourses = state.plan.filter(
-    (p) => p.status !== 'completed' && !activeCodes.has(p.code.toUpperCase())
+  const [preset, setPreset] = useState('standard');
+  const [items, setItems] = useState<AssessmentItem[]>(() =>
+    createAssessmentPreset('standard', state.lang)
   );
 
-  const weightSum = items.reduce((sum, r) => sum + (Number(r.weight) || 0), 0);
-
-  const handlePickFromPlan = (pickedCode: string) => {
-    setSelectedPlanCode(pickedCode);
-    const found = state.plan.find((p) => p.code.toUpperCase() === pickedCode.toUpperCase());
+  const pickPlanCourse = (planCode: string) => {
+    setSelectedPlanCode(planCode);
+    const found = state.plan.find((p) => p.code === planCode);
     if (found) {
       setCode(found.code);
-      setNameAr(found.nameAr);
-      setNameEn(found.nameEn || found.nameAr);
+      setName(found.name);
       setCh(found.ch || 3);
     }
   };
 
-  const handleTemplateChange = (nextTpl: string) => {
-    setTemplate(nextTpl);
-    setItems(createAssessmentPreset(nextTpl));
+  const handlePresetChange = (nextPreset: string) => {
+    setPreset(nextPreset);
+    setItems(createAssessmentPreset(nextPreset, state.lang));
   };
 
-  const handleAutoBalance = () => {
+  const totalWeight = items.reduce((s, it) => s + (Number(it.weight) || 0), 0);
+
+  const autoBalance = () => {
     if (items.length === 0) return;
-    const sum = items.reduce((s, r) => s + (Number(r.weight) || 0), 0);
-    let running = 0;
-    const balanced = items.map((r, i) => {
-      let w: number;
-      if (sum <= 0) {
-        const eq = Math.floor(100 / items.length);
-        w = i === items.length - 1 ? 100 - eq * (items.length - 1) : eq;
-      } else if (i === items.length - 1) {
-        w = Math.max(1, 100 - running);
-      } else {
-        w = Math.max(1, Math.round((Number(r.weight) / sum) * 100));
-        running += w;
+    const sum = items.reduce((s, it) => s + (Number(it.weight) || 0), 0) || 1;
+    let acc = 0;
+    const balanced = items.map((it, i) => {
+      if (i === items.length - 1) {
+        const rem = Math.max(1, 100 - acc);
+        return { ...it, weight: rem, max: rem };
       }
-      return { ...r, weight: w, max: w };
+      const w = Math.max(1, Math.round(((Number(it.weight) || 0) / sum) * 100));
+      acc += w;
+      return { ...it, weight: w, max: w };
     });
     setItems(balanced);
-    onToast(isAr ? 'تمت موازنة الأوزان إلى 100%' : 'Auto-balanced weights to 100%', 'info');
   };
 
   const handleSubmit = () => {
-    const cleanCode =
-      code.trim().toUpperCase() || (nameAr.trim() ? `CRS ${Math.floor(100 + Math.random() * 900)}` : '');
-    const cleanNameAr = nameAr.trim();
-    if (!cleanCode || !cleanNameAr) {
-      onToast(
-        isAr ? 'يرجى إدخال رمز المادة واسمها أو اختيارها من الخطة' : 'Enter course code and title',
-        'error'
-      );
-      return;
-    }
-    if (activeCodes.has(cleanCode)) {
-      onToast(
-        isAr ? `المقرر ${cleanCode} مضاف بالفعل هذا الفصل` : `${cleanCode} is already enrolled`,
-        'error'
-      );
-      return;
-    }
-
-    const cleanItems: AssessmentItem[] = items.map((r, i) => ({
-      id: i === items.length - 1 ? 'final' : r.id || `item_${i}`,
-      nameAr: r.nameAr.trim() || 'تقييم',
-      nameEn: r.nameEn.trim() || r.nameAr.trim() || 'Assessment',
-      weight: Math.max(1, Number(r.weight) || 10),
-      max: Math.max(1, Number(r.weight) || 10),
-      score: 0,
-      graded: false,
-    }));
-
-    onAdd({
+    const cleanCode = code.trim();
+    const cleanName = name.trim();
+    if (!cleanCode || !cleanName) return;
+    onSave({
       code: cleanCode,
-      nameAr: cleanNameAr,
-      nameEn: nameEn.trim() || cleanNameAr,
-      ch: Math.max(1, Number(ch) || 3),
+      name: cleanName,
+      ch: Math.max(1, ch),
       attendance: 100,
       pendingExcuse: false,
-      excuseNoteAr: 'يوجد عذر غياب قيد المراجعة',
-      excuseNoteEn: 'Attendance excuse pending review',
-      items: cleanItems,
+      excuseNote: '',
+      items: items.map((it, idx) => ({
+        ...it,
+        id: it.id || `item_${idx}`,
+        weight: Math.max(1, Number(it.weight) || 10),
+        max: Math.max(1, Number(it.max) || Number(it.weight) || 10),
+        score: 0,
+        graded: false,
+      })),
     });
-
-    // Reset form
     setSelectedPlanCode('');
     setCode('');
-    setNameAr('');
-    setNameEn('');
+    setName('');
     setCh(3);
-    setTemplate('standard');
-    setItems(createAssessmentPreset('standard'));
     onClose();
   };
+
+  const availablePlanCourses = state.plan.filter(
+    (p) => !state.activeCourses.some((ac) => ac.code.toLowerCase() === p.code.toLowerCase())
+  );
 
   return (
     <ModalShell
       open={open}
-      title={isAr ? 'إضافة مقرر للفصل الحالي' : 'Add Course to Current Semester'}
-      subtitle={
-        isAr
-          ? 'اختر مقرراً من خطة التخصص أو أدخل بياناته وتوزيع درجاته'
-          : 'Pick from your degree plan or enter custom course details and grading weights'
-      }
-      onClose={onClose}
+      title={dict.addCourse}
+      icon={<Plus className="w-4 h-4" />}
       maxWidth="max-w-xl"
+      onClose={onClose}
     >
-      {/* Quick-Pick */}
-      <label className="block space-y-1.5">
-        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-          {isAr ? 'اختيار سريع من خطة التخصص' : 'Quick-Pick from Degree Plan'}
-        </span>
-        <select
-          value={selectedPlanCode}
-          onChange={(e) => handlePickFromPlan(e.target.value)}
-          className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
-        >
-          <option value="">
-            {isAr ? '— إدخال يدوي أو اختر من الخطة —' : '— Manual Entry or Select from Plan —'}
-          </option>
-          {eligiblePlanCourses.map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.code} — {isAr ? p.nameAr : p.nameEn || p.nameAr} ({p.ch} {dict.chShort})
-            </option>
-          ))}
-        </select>
-      </label>
+      {availablePlanCourses.length > 0 && (
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.pickFromPlanLbl}
+          </label>
+          <select
+            value={selectedPlanCode}
+            onChange={(e) => pickPlanCourse(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
+            <option value="">{dict.manualEntryOpt}</option>
+            {availablePlanCourses.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.name} ({c.ch} {dict.chShort})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <label className="sm:col-span-4 block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'رمز المادة *' : 'Course Code *'}
-          </span>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.courseCodeLbl}
+          </label>
           <input
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="SCMT 201"
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold uppercase text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            placeholder="CS 101 / عرب 101"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
           />
-        </label>
-        <label className="sm:col-span-5 block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'اسم المادة (عربي) *' : 'Course Title (Arabic) *'}
-          </span>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.courseTitleLbl}
+          </label>
           <input
             type="text"
-            value={nameAr}
-            onChange={(e) => setNameAr(e.target.value)}
-            placeholder={isAr ? 'مبادئ إدارة سلاسل الإمداد' : 'Principles of SCM'}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={
+              state.lang === 'ar'
+                ? 'اسم المقرر الدراسي'
+                : state.lang === 'fr'
+                  ? 'Intitulé du cours'
+                  : 'Course title'
+            }
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
           />
-        </label>
-        <label className="sm:col-span-3 block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الساعات *' : 'Credits *'}
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={6}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.creditsLbl}
+          </label>
+          <FreeNumberInput
             value={ch}
-            onChange={(e) => setCh(Number(e.target.value) || 3)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold font-num text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            min={1}
+            max={18}
+            onChange={(v) => setCh(Math.round(v))}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الاسم بالإنجليزية (اختياري)' : 'English Title (Optional)'}
-          </span>
-          <input
-            type="text"
-            value={nameEn}
-            onChange={(e) => setNameEn(e.target.value)}
-            placeholder="Principles of Supply Chain"
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'قالب توزيع الدرجات' : 'Grading Breakdown Preset'}
-          </span>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.breakdownPresetLbl}
+          </label>
           <select
-            value={template}
-            onChange={(e) => handleTemplateChange(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            value={preset}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
           >
-            <option value="standard">
-              {isAr ? 'قياسي (30 ميد + 20 أعمال + 10 مشروع + 40 فاينل)' : 'Standard (30/20/10/40)'}
-            </option>
-            <option value="two_mids">
-              {isAr ? 'ميدتيرمين (20 + 20 + 20 أعمال + 40 فاينل)' : 'Two Midterms (20/20/20/40)'}
-            </option>
-            <option value="univ">
-              {isAr ? 'توزيع النجاح الجامعي (5/30/15/10/40)' : 'University Success (5/30/15/10/40)'}
-            </option>
-            <option value="custom">{isAr ? 'مخصص' : 'Custom'}</option>
+            <option value="standard">{dict.presetStandard}</option>
+            <option value="two_mids">{dict.presetTwoMids}</option>
+            <option value="univ">{dict.presetUniv}</option>
+            <option value="custom">{dict.presetCustom}</option>
           </select>
-        </label>
+        </div>
       </div>
 
-      {/* Assessment Breakdown Builder */}
-      <div className="pt-3 border-t border-slate-200 dark:border-white/[0.08] space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-            {isAr ? 'بنود التقييم والأوزان' : 'Assessment Breakdown'} ·{' '}
-            <span
-              className={`font-num ${
-                Math.abs(weightSum - 100) < 0.01
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-amber-600 dark:text-amber-400'
-              }`}
-            >
-              {weightSum}%
-            </span>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            {dict.breakdownItemsLbl} ({totalWeight}%)
           </span>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleAutoBalance}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-sky-600 dark:text-sky-400"
-            >
-              {isAr ? 'موازنة 100%' : 'Auto-Balance'}
-            </button>
+            {totalWeight !== 100 && (
+              <button
+                type="button"
+                onClick={autoBalance}
+                className="px-2.5 py-1 rounded-lg bg-[#0071E3]/10 text-[#0071E3] dark:text-[#2997FF] text-[11px] font-bold"
+              >
+                {dict.autoBalance}
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>
                 setItems((prev) => [
-                  ...prev.slice(0, -1),
+                  ...prev,
                   {
-                    id: `item_${Date.now()}`,
-                    nameAr: 'واجب / نشاط',
-                    nameEn: 'Assignment',
+                    id: `it_${Date.now()}`,
+                    name: `${dict.addItem} ${prev.length + 1}`,
                     weight: 10,
                     max: 10,
                     score: 0,
                     graded: false,
                   },
-                  prev[prev.length - 1],
                 ])
               }
-              className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-xs font-bold text-amber-700 dark:text-amber-400"
+              className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
             >
-              + {isAr ? 'بند' : 'Item'}
+              + {dict.addItem}
             </button>
           </div>
         </div>
 
-        <div className="space-y-2 max-h-48 overflow-y-auto">
-          {items.map((row, idx) => (
-            <div key={row.id + idx} className="grid grid-cols-12 gap-2 items-center">
+        <div className="space-y-2">
+          {items.map((it, idx) => (
+            <div key={it.id + idx} className="flex items-center gap-2">
               <input
                 type="text"
-                value={isAr ? row.nameAr : row.nameEn}
-                onChange={(e) => {
-                  const val = e.target.value;
+                value={it.name}
+                onChange={(e) =>
                   setItems((prev) =>
-                    prev.map((r, i) => (i === idx ? { ...r, nameAr: val, nameEn: val } : r))
-                  );
-                }}
-                className="col-span-7 bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+                    prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
+                  )
+                }
+                className="flex-1 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
               />
-              <div className="col-span-4 flex items-center gap-1">
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={row.weight}
-                  onChange={(e) => {
-                    const w = Math.max(0, Number(e.target.value) || 0);
-                    setItems((prev) =>
-                      prev.map((r, i) => (i === idx ? { ...r, weight: w, max: w || 10 } : r))
-                    );
-                  }}
-                  className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1.5 text-center text-xs font-bold text-amber-600 dark:text-amber-400 font-num focus:border-amber-500 focus:outline-none"
-                />
-                <span className="text-xs text-slate-400">%</span>
-              </div>
-              <div className="col-span-1 text-end">
-                {items.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-slate-400 hover:text-rose-500 p-1"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              <FreeNumberInput
+                value={it.weight}
+                min={1}
+                max={100}
+                onChange={(v) =>
+                  setItems((prev) =>
+                    prev.map((row, i) => (i === idx ? { ...row, weight: v, max: v } : row))
+                  )
+                }
+                className="w-20 text-center py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+              {items.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                  className="p-2 text-[#86868B] hover:text-[#D70015]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
+      <div className="flex items-center justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
+          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
         >
           {dict.cancel}
         </button>
         <button
           type="button"
           onClick={handleSubmit}
-          className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"
+          disabled={!code.trim() || !name.trim()}
+          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
         >
-          <Check className="w-3.5 h-3.5" />
-          <span>{dict.addCourse}</span>
+          {dict.saveChanges}
         </button>
       </div>
     </ModalShell>
   );
 }
 
-/* ============================================================================
-   2. EDIT COMPLETED COURSE GRADE MODAL
-============================================================================ */
-export function EditCompletedModal({
-  item,
-  state,
+/* 2. Add / Edit Plan Course Modal (Free typing of any letters & numbers!) */
+export function PlanCourseModal({
+  open,
+  editingCourse,
   dict,
   onClose,
   onSave,
 }: {
-  item: CompletedArchiveItem | null;
-  state: AppState;
-  dict: I18nDict;
+  open: boolean;
+  editingCourse: PlanCourse | null;
+  dict: LocaleDict;
   onClose: () => void;
-  onSave: (code: string, score: number, term: string) => void;
+  onSave: (course: PlanCourse, originalCode?: string) => void;
 }) {
-  const isAr = state.lang === 'ar';
-  const [score, setScore] = useState<number>(item?.finalScore ?? 90);
-  const [term, setTerm] = useState<string>(item?.term || getDefaultTermLabel(state.lang));
+  const [code, setCode] = useState(editingCourse?.code || '');
+  const [name, setName] = useState(editingCourse?.name || '');
+  const [ch, setCh] = useState(editingCourse?.ch || 3);
+  const [cat, setCat] = useState<CourseCategory>(editingCourse?.cat || 'major');
+  const [prereqsText, setPrereqsText] = useState((editingCourse?.prereqs || []).join(', '));
+  const [term, setTerm] = useState(editingCourse?.term || '');
 
-  if (!item) return null;
-  const gInfo = getGradeInfo(score, state.config.scale);
+  const handleSubmit = () => {
+    if (!code.trim() || !name.trim()) return;
+    const prereqs = prereqsText
+      .split(/[,،]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    onSave(
+      {
+        code: code.trim(),
+        name: name.trim(),
+        ch: Math.max(1, ch),
+        cat,
+        prereqs,
+        status: editingCourse?.status || 'remaining',
+        term: term.trim(),
+        finalScore: editingCourse?.finalScore,
+        finalLetter: editingCourse?.finalLetter,
+        finalPoints: editingCourse?.finalPoints,
+      },
+      editingCourse?.code
+    );
+    onClose();
+  };
 
   return (
     <ModalShell
-      open={Boolean(item)}
-      title={isAr ? 'تعديل درجة المقرر المكتمل' : 'Edit Completed Course Grade'}
+      open={open}
+      title={editingCourse ? dict.editLabel : dict.newCourse}
+      icon={<Plus className="w-4 h-4" />}
       onClose={onClose}
-      maxWidth="max-w-md"
     >
-      <div className="pb-3 border-b border-slate-200 dark:border-white/[0.08]">
-        <p className="text-xs font-extrabold text-amber-600 dark:text-amber-400 font-num">
-          {item.code} · {item.ch} {dict.chUnit}
-        </p>
-        <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-          {isAr ? item.nameAr : item.nameEn || item.nameAr}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الدرجة النهائية (من 100)' : 'Final Score (0–100)'}
-          </span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step={0.5}
-            value={score}
-            onChange={(e) => setScore(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm font-extrabold font-num text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الفصل الدراسي' : 'Term'}
-          </span>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.courseCodeLbl}
+          </label>
           <input
             type="text"
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="MATH 101"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
           />
-        </label>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.courseTitleLbl}
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+          />
+        </div>
       </div>
 
-      <div className="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
-        <span className="text-slate-700 dark:text-slate-300">
-          {isAr ? 'التقدير والنقاط المحتسبة:' : 'Calculated Grade & Points:'}
-        </span>
-        <span className="font-extrabold text-emerald-700 dark:text-emerald-400 font-num">
-          {gInfo.letter} ({gInfo.points.toFixed(2)})
-        </span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.creditsLbl}
+          </label>
+          <FreeNumberInput
+            value={ch}
+            min={1}
+            max={18}
+            onChange={(v) => setCh(Math.round(v))}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.categoryLbl}
+          </label>
+          <select
+            value={cat}
+            onChange={(e) => setCat(e.target.value as CourseCategory)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
+            <option value="university">{dict.catUniversity}</option>
+            <option value="college">{dict.catCollege}</option>
+            <option value="major">{dict.catMajor}</option>
+            <option value="elective">{dict.catElective}</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          {dict.prereqInputLbl}
+        </label>
+        <input
+          type="text"
+          value={prereqsText}
+          onChange={(e) => setPrereqsText(e.target.value)}
+          placeholder="CS 101, MATH 101"
+          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+          {dict.termLbl}
+        </label>
+        <input
+          type="text"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+        />
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
+          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
+        >
+          {dict.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={!code.trim() || !name.trim()}
+          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
+        >
+          {dict.saveChanges}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* 3. Edit Completed Course Modal */
+export function EditCompletedModal({
+  item,
+  dict,
+  onClose,
+  onSave,
+}: {
+  item: CompletedArchiveItem | null;
+  dict: LocaleDict;
+  onClose: () => void;
+  onSave: (code: string, score: number, term: string) => void;
+}) {
+  const [score, setScore] = useState(typeof item?.finalScore === 'number' ? item.finalScore : 85);
+  const [term, setTerm] = useState(item?.term || '');
+
+  if (!item) return null;
+
+  return (
+    <ModalShell
+      open={Boolean(item)}
+      title={`${dict.editLabel} · ${item.code}`}
+      subtitle={item.name}
+      onClose={onClose}
+    >
+      <div className="space-y-3">
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.projected} (0 - 100%)
+          </label>
+          <FreeNumberInput
+            value={score}
+            min={0}
+            max={100}
+            onChange={setScore}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.termLbl}
+          </label>
+          <input
+            type="text"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
         >
           {dict.cancel}
         </button>
@@ -524,7 +586,7 @@ export function EditCompletedModal({
             onSave(item.code, score, term.trim());
             onClose();
           }}
-          className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold"
+          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
         >
           {dict.saveChanges}
         </button>
@@ -533,1164 +595,513 @@ export function EditCompletedModal({
   );
 }
 
-/* ============================================================================
-   3. ADD / EDIT PLAN COURSE MODAL
-============================================================================ */
-export function PlanCourseModal({
-  open,
-  editingCourse,
-  state,
-  dict,
-  onClose,
-  onSave,
-  onToast,
-}: {
-  open: boolean;
-  editingCourse: PlanCourse | null;
-  state: AppState;
-  dict: I18nDict;
-  onClose: () => void;
-  onSave: (originalCode: string | null, course: PlanCourse) => void;
-  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
-}) {
-  const isAr = state.lang === 'ar';
-  const [code, setCode] = useState(editingCourse?.code || '');
-  const [nameAr, setNameAr] = useState(editingCourse?.nameAr || '');
-  const [nameEn, setNameEn] = useState(editingCourse?.nameEn || '');
-  const [ch, setCh] = useState(editingCourse?.ch || 3);
-  const [cat, setCat] = useState<CourseCategory>(editingCourse?.cat || 'major');
-  const [status, setStatus] = useState<CourseStatus>(editingCourse?.status || 'remaining');
-  const [term, setTerm] = useState(editingCourse?.term || '');
-  const [prereqStr, setPrereqStr] = useState((editingCourse?.prereqs || []).join(', '));
-
-  const handleSubmit = () => {
-    const cleanCode = code.trim().toUpperCase();
-    const cleanNameAr = nameAr.trim();
-    if (!cleanCode || !cleanNameAr) {
-      onToast(isAr ? 'يرجى إدخال رمز واسم المقرر' : 'Enter course code and title', 'error');
-      return;
-    }
-
-    if (
-      !editingCourse &&
-      state.plan.some((p) => p.code.toUpperCase() === cleanCode)
-    ) {
-      onToast(isAr ? 'رمز المقرر موجود مسبقاً في الخطة' : 'Course code already exists', 'error');
-      return;
-    }
-
-    const prereqs = prereqStr.trim()
-      ? prereqStr
-          .toUpperCase()
-          .split(/[,،]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
-
-    onSave(editingCourse?.code || null, {
-      ...(editingCourse || {}),
-      code: cleanCode,
-      nameAr: cleanNameAr,
-      nameEn: nameEn.trim() || cleanNameAr,
-      ch: Math.max(1, Number(ch) || 3),
-      cat,
-      status,
-      term: term.trim(),
-      prereqs,
-    });
-    onClose();
-  };
-
-  return (
-    <ModalShell
-      open={open}
-      title={
-        editingCourse
-          ? isAr
-            ? `تعديل المقرر: ${editingCourse.code}`
-            : `Edit Course: ${editingCourse.code}`
-          : isAr
-            ? 'إضافة مقرر إلى الخطة الدراسية'
-            : 'Add Course to Degree Plan'
-      }
-      onClose={onClose}
-      maxWidth="max-w-md"
-    >
-      <div className="grid grid-cols-3 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الرمز' : 'Code'}
-          </span>
-          <input
-            type="text"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="SCMT 404"
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold uppercase text-slate-900 dark:text-white"
-          />
-        </label>
-        <label className="col-span-2 block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'اسم المادة (عربي)' : 'Title (Arabic)'}
-          </span>
-          <input
-            type="text"
-            value={nameAr}
-            onChange={(e) => setNameAr(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
-          />
-        </label>
-      </div>
-
-      <label className="block space-y-1">
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          {isAr ? 'اسم المادة (English - اختياري)' : 'Title (English)'}
-        </span>
-        <input
-          type="text"
-          value={nameEn}
-          onChange={(e) => setNameEn(e.target.value)}
-          className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white"
-        />
-      </label>
-
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الساعات' : 'Credits'}
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={12}
-            value={ch}
-            onChange={(e) => setCh(Number(e.target.value) || 3)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold font-num text-slate-900 dark:text-white"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'التصنيف' : 'Category'}
-          </span>
-          <select
-            value={cat}
-            onChange={(e) => setCat(e.target.value as CourseCategory)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
-          >
-            <option value="university">{isAr ? 'متطلبات الجامعة' : 'University'}</option>
-            <option value="college">{isAr ? 'متطلبات الكلية' : 'College'}</option>
-            <option value="major">{isAr ? 'متطلبات التخصص' : 'Major'}</option>
-            <option value="elective">{isAr ? 'اختيارية وتدريب' : 'Elective'}</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الحالة' : 'Status'}
-          </span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as CourseStatus)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
-          >
-            <option value="remaining">{isAr ? 'متبقية' : 'Remaining'}</option>
-            <option value="current">{isAr ? 'مسجلة حالياً' : 'Current'}</option>
-            <option value="completed">{isAr ? 'مكتملة' : 'Completed'}</option>
-            <option value="withdrawn">{isAr ? 'منسحب W' : 'Withdrawn'}</option>
-            <option value="retake">{isAr ? 'إعادة' : 'Retake'}</option>
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الفصل (اختياري)' : 'Term (Optional)'}
-          </span>
-          <input
-            type="text"
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            placeholder={getDefaultTermLabel(state.lang)}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white"
-          />
-        </label>
-      </div>
-
-      <label className="block space-y-1">
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          {isAr ? 'المتطلب السابق (افصل بفاصلة)' : 'Prerequisites (comma-separated)'}
-        </span>
-        <input
-          type="text"
-          value={prereqStr}
-          onChange={(e) => setPrereqStr(e.target.value)}
-          placeholder="SCMT 201, MATH 110"
-          className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold uppercase text-slate-900 dark:text-white"
-        />
-      </label>
-
-      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
-        >
-          {dict.cancel}
-        </button>
-        <button
-          type="button"
-          onClick={handleSubmit}
-          className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold"
-        >
-          {dict.saveChanges}
-        </button>
-      </div>
-    </ModalShell>
-  );
-}
-
-/* ============================================================================
-   4. BULK IMPORT MODAL
-============================================================================ */
+/* 4. Bulk Text Import Modal */
 export function BulkImportModal({
   open,
-  state,
   dict,
   onClose,
-  onImportCourses,
+  onImport,
 }: {
   open: boolean;
-  state: AppState;
-  dict: I18nDict;
+  dict: LocaleDict;
   onClose: () => void;
-  onImportCourses: (courses: PlanCourse[]) => void;
+  onImport: (courses: PlanCourse[]) => void;
 }) {
-  const isAr = state.lang === 'ar';
-  const [text, setText] = useState('');
-
-  const handleImport = () => {
-    const lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const existing = new Set(state.plan.map((p) => p.code.toUpperCase()));
-    const parsed: PlanCourse[] = [];
-
-    for (const line of lines) {
-      const delimiter = line.includes('|') ? '|' : line.includes('\t') ? '\t' : ',';
-      const parts = line.split(delimiter).map((p) => p.trim());
-      if (parts.length >= 2) {
-        const code = parts[0].toUpperCase();
-        const name = parts[1];
-        const ch = Math.max(1, Number(parts[2]) || 3);
-        const prereqRaw = parts.slice(3).join(', ').toUpperCase();
-        const prereqs =
-          !prereqRaw || prereqRaw === 'لا يوجد' || prereqRaw === 'NONE' || prereqRaw === '-'
-            ? []
-            : prereqRaw
-                .split(/[,،+]+/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-
-        if (code && name && !existing.has(code)) {
-          existing.add(code);
-          parsed.push({
-            code,
-            nameAr: name,
-            nameEn: name,
-            ch,
-            cat: 'major',
-            prereqs,
-            status: 'remaining',
-            term: '',
-          });
-        }
-      }
-    }
-
-    onImportCourses(parsed);
-    setText('');
-    onClose();
-  };
+  const [raw, setRaw] = useState('');
+  const parsed = raw.trim() ? parseCurriculumText(raw) : [];
 
   return (
     <ModalShell
       open={open}
-      title={isAr ? 'الاستيراد الذكي للمواد' : 'Smart Bulk Course Import'}
-      subtitle={
-        isAr
-          ? 'الصق قائمة المواد بصيغة: رمز المادة, اسم المادة, الساعات, المتطلب السابق (سطر لكل مادة)'
-          : 'Paste lines formatted as: Code, Title, Credits, Prerequisite (one per line)'
-      }
+      title={dict.bulkImport}
+      icon={<FileSpreadsheet className="w-4 h-4" />}
+      maxWidth="max-w-xl"
       onClose={onClose}
     >
       <textarea
-        rows={6}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={'SCMT 404, الخدمات اللوجستية الرقمية, 3, SCMT 201\nLAWC 415, قانون الأعمال, 3, لا يوجد'}
-        className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl p-3.5 text-xs text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none"
+        rows={7}
+        value={raw}
+        onChange={(e) => setRaw(e.target.value)}
+        placeholder={'CS 101 | Intro to Computer Science | 3\nMATH 101 | Calculus I | 3\nPHYS 102 | Physics | 4'}
+        className="w-full p-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
       />
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
-        >
-          {dict.cancel}
-        </button>
-        <button
-          type="button"
-          onClick={handleImport}
-          className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold"
-        >
-          {isAr ? 'استيراد الآن' : 'Import Now'}
-        </button>
+      <div className="flex items-center justify-between text-xs text-[#6E6E73] dark:text-[#86868B]">
+        <span>{parsed.length} {dict.coursesWord}</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold"
+          >
+            {dict.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={parsed.length === 0}
+            onClick={() => {
+              onImport(parsed);
+              setRaw('');
+              onClose();
+            }}
+            className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-50 text-white text-xs font-bold"
+          >
+            {dict.saveChanges}
+          </button>
+        </div>
       </div>
     </ModalShell>
   );
 }
 
-/* ============================================================================
-   5. SETTINGS MODAL
-============================================================================ */
+/* 5. Clean Settings Modal — ONLY University, Grading Scale & Policy Settings! */
 export function SettingsModal({
   open,
-  state,
+  config,
   dict,
   onClose,
-  onSaveConfig,
-  onToggleTheme,
-  onRequestClearData,
-  onLoadLusailPlan,
-  onStartBlankPlan,
-  onOpenCurriculum,
-  onOpenAcademicRecord,
+  onSave,
 }: {
   open: boolean;
-  state: AppState;
-  dict: I18nDict;
+  config: UniversityConfig;
+  dict: LocaleDict;
   onClose: () => void;
-  onSaveConfig: (config: UniversityConfig, privacyMode: boolean) => void;
-  onToggleTheme: () => void;
-  onRequestClearData: () => void;
-  onLoadLusailPlan: () => void;
-  onStartBlankPlan: () => void;
-  onOpenCurriculum: () => void;
-  onOpenAcademicRecord: () => void;
+  onSave: (next: UniversityConfig) => void;
 }) {
-  const isAr = state.lang === 'ar';
-  const [cfg, setCfg] = useState<UniversityConfig>(state.config);
-  const [privacyMode, setPrivacyMode] = useState(state.privacyMode);
-
-  const applyPreset = (key: 'lusail' | 'qu' | 'intl') => {
-    setCfg(structuredClone(UNIVERSITY_PRESETS[key]));
-  };
+  const [draft, setDraft] = useState<UniversityConfig>(config);
 
   return (
     <ModalShell
       open={open}
-      title={isAr ? 'إعدادات الجامعة ونظام التقدير' : 'University & Grading Settings'}
+      title={dict.settingsTitle}
+      subtitle={dict.settingsSub}
+      icon={<Settings className="w-4 h-4" />}
+      maxWidth="max-w-xl"
       onClose={onClose}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onOpenCurriculum();
-          }}
-          className="p-3 rounded-xl bg-sky-500/10 hover:bg-sky-500/15 border border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>{dict.curriculumLibrary}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onOpenAcademicRecord();
-          }}
-          className="p-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
-        >
-          <FolderOpen className="w-4 h-4" />
-          <span>{dict.academicRecord}</span>
-        </button>
-      </div>
-
-      {/* Presets */}
-      <div className="space-y-2">
-        <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-          {isAr ? 'قوالب الجامعات الجاهزة' : 'University Presets'}
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => applyPreset('lusail')}
-            className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-amber-500/30 text-start hover:border-amber-500 transition-colors"
-          >
-            <p className="text-xs font-extrabold text-amber-600 dark:text-amber-400">جامعة لوسيل</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">سلاسل الإمداد · 120</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset('qu')}
-            className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 text-start hover:border-sky-500 transition-colors"
-          >
-            <p className="text-xs font-extrabold text-sky-600 dark:text-sky-400">جامعة قطر (QU)</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">نظام 4.00 القياسي</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset('intl')}
-            className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 text-start hover:border-emerald-500 transition-colors"
-          >
-            <p className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">جامعات دولية</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">نظام A- / B+</p>
-          </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.universityNameLbl}
+          </label>
+          <input
+            type="text"
+            value={draft.universityName}
+            onChange={(e) => setDraft({ ...draft, universityName: e.target.value })}
+            placeholder="e.g. Qatar University / Université de Paris / جامعة الملك سعود"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+          />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الجامعة (عربي)' : 'University (AR)'}
-          </span>
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.collegeNameLbl}
+          </label>
           <input
             type="text"
-            value={cfg.uniNameAr}
-            onChange={(e) => setCfg({ ...cfg, uniNameAr: e.target.value })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+            value={draft.collegeName}
+            onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'الجامعة (English)' : 'University (EN)'}
-          </span>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.majorNameLbl}
+          </label>
           <input
             type="text"
-            value={cfg.uniNameEn}
-            onChange={(e) => setCfg({ ...cfg, uniNameEn: e.target.value })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+            value={draft.majorName}
+            onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'التخصص (عربي)' : 'Major (AR)'}
-          </span>
-          <input
-            type="text"
-            value={cfg.majorNameAr}
-            onChange={(e) => setCfg({ ...cfg, majorNameAr: e.target.value })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'التخصص (English)' : 'Major (EN)'}
-          </span>
-          <input
-            type="text"
-            value={cfg.majorNameEn}
-            onChange={(e) => setCfg({ ...cfg, majorNameEn: e.target.value })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'إجمالي ساعات التخرج' : 'Total Credits'}
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={300}
-            value={cfg.totalCh}
-            onChange={(e) => setCfg({ ...cfg, totalCh: Number(e.target.value) || 120 })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold font-num text-slate-900 dark:text-white"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'سلم التقديرات' : 'Grading Scale'}
-          </span>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.gradingScaleLbl}
+          </label>
           <select
-            value={cfg.scale}
-            onChange={(e) => setCfg({ ...cfg, scale: e.target.value as GradingScale })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+            value={draft.scale}
+            onChange={(e) => setDraft({ ...draft, scale: e.target.value as GradingScale })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
           >
-            <option value="standard">4.00 القياسي (A, B+, B...)</option>
-            <option value="minus">4.00 بالـ Minus (A, A-, B+...)</option>
+            <option value="standard">{dict.scaleStandard}</option>
+            <option value="minus">{dict.scaleMinus}</option>
+            <option value="five">{dict.scaleFive}</option>
           </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'ساعات التدريب الميداني' : 'Internship Milestone (CH)'}
-          </span>
-          <input
-            type="number"
-            min={0}
-            max={300}
-            value={cfg.internshipCh}
-            onChange={(e) => setCfg({ ...cfg, internshipCh: Number(e.target.value) || 0 })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold font-num text-slate-900 dark:text-white"
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.totalChLbl}
+          </label>
+          <FreeNumberInput
+            value={draft.totalCh}
+            min={1}
+            max={400}
+            onChange={(v) => setDraft({ ...draft, totalCh: Math.round(v) })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'حد الغياب المسموح (%)' : 'Max Absence Limit (%)'}
-          </span>
-          <input
-            type="number"
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.internshipChLbl}
+          </label>
+          <FreeNumberInput
+            value={draft.internshipCh}
+            min={0}
+            max={400}
+            onChange={(v) => setDraft({ ...draft, internshipCh: Math.round(v) })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+            {dict.absenceLimitLbl}
+          </label>
+          <FreeNumberInput
+            value={draft.absenceLimit}
             min={0}
             max={100}
-            value={cfg.absenceLimit}
-            onChange={(e) => setCfg({ ...cfg, absenceLimit: Number(e.target.value) || 25 })}
-            className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold font-num text-slate-900 dark:text-white"
+            onChange={(v) => setDraft({ ...draft, absenceLimit: Math.round(v) })}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
-        </label>
-      </div>
-
-      {/* Privacy & Quick Actions */}
-      <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-3">
-        <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-          <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            {isAr
-              ? 'جميع بياناتك الأكاديمية ودرجاتك محفوظة محلياً على جهازك فقط بنسبة 100% ولا تُرسل لأي خادم خارجي.'
-              : 'All your academic records and grades are stored 100% locally on this device.'}
-          </p>
-        </div>
-
-        <label className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
-          <span>{isAr ? 'تفعيل وضع الخصوصية المحلي' : 'Local-first privacy mode'}</span>
-          <input
-            type="checkbox"
-            checked={privacyMode}
-            onChange={(e) => setPrivacyMode(e.target.checked)}
-            className="accent-amber-500 w-4 h-4"
-          />
-        </label>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2"
-          >
-            {state.theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{state.theme === 'dark' ? dict.lightMode : dict.darkMode}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onLoadLusailPlan();
-              onClose();
-            }}
-            className="py-2 px-3 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-400 text-xs font-bold"
-          >
-            {isAr ? 'تحميل خطة لوسيل (120 س)' : 'Load Lusail Plan (120 CH)'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onStartBlankPlan();
-              onClose();
-            }}
-            className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-bold"
-          >
-            {isAr ? 'البدء بخطة فارغة مخصصة' : 'Start Blank Custom Plan'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onRequestClearData();
-            }}
-            className="py-2 px-3 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{isAr ? 'مسح كل البيانات المحلية' : 'Clear Local Data'}</span>
-          </button>
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
+      <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
+          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
         >
           {dict.cancel}
         </button>
         <button
           type="button"
           onClick={() => {
-            onSaveConfig(cfg, privacyMode);
+            onSave(draft);
             onClose();
           }}
-          className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"
+          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
         >
-          <Settings className="w-3.5 h-3.5" />
-          <span>{dict.saveChanges}</span>
+          {dict.saveChanges}
         </button>
       </div>
     </ModalShell>
   );
 }
 
-/* ============================================================================
-   6. CURRICULUM LIBRARY MODAL (PDF / CSV / TXT PARSER)
-============================================================================ */
+/* 6. Universal Curriculum Library & PDF/CSV Upload Modal */
 export function CurriculumModal({
   open,
-  state,
+  profiles,
+  activeId,
+  dict,
   onClose,
-  onSaveCurriculum,
   onActivateProfile,
-  onToast,
+  onStartBlank,
+  onSaveUploadedProfile,
+  onDeleteProfile,
 }: {
   open: boolean;
-  state: AppState;
+  profiles: CurriculumProfile[];
+  activeId: string;
+  dict: LocaleDict;
   onClose: () => void;
-  onSaveCurriculum: (info: {
-    university: string;
-    college: string;
-    major: string;
-    fileName: string;
-    courses: PlanCourse[];
-  }) => void;
-  onActivateProfile: (id: string) => void;
-  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onActivateProfile: (profile: CurriculumProfile) => void;
+  onStartBlank: () => void;
+  onSaveUploadedProfile: (profile: CurriculumProfile) => void;
+  onDeleteProfile: (id: string) => void;
 }) {
-  const isAr = state.lang === 'ar';
-  const [statusMsg, setStatusMsg] = useState('');
-  const [statusErr, setStatusErr] = useState(false);
   const [university, setUniversity] = useState('');
-  const [college, setCollege] = useState('');
   const [major, setMajor] = useState('');
-  const [pendingFile, setPendingFile] = useState<{ fileName: string; courses: PlanCourse[] } | null>(
-    null
-  );
+  const [parsedCourses, setParsedCourses] = useState<PlanCourse[]>([]);
+  const [sourceFile, setSourceFile] = useState('');
+  const [parsing, setParsing] = useState(false);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    setStatusErr(false);
-    setStatusMsg(isAr ? 'جاري قراءة الملف واستخراج المقررات...' : 'Parsing curriculum file...');
+    setParsing(true);
+    setSourceFile(file.name);
     try {
-      if (file.size > 20 * 1024 * 1024) {
-        throw new Error(isAr ? 'الملف أكبر من 20 ميجابايت' : 'File exceeds 20 MB limit');
-      }
-      const raw = await extractCurriculumFileText(file);
-      const courses = parseCurriculumText(raw);
-      setPendingFile({ fileName: file.name, courses });
-      if (!university) setUniversity(isAr ? 'جامعة جديدة' : 'New University');
-      setStatusMsg(
-        isAr
-          ? `تم استخراج ${courses.length} مقررًا. راجع البيانات ثم اعتمدها.`
-          : `Extracted ${courses.length} courses. Review and confirm below.`
-      );
-    } catch (err) {
-      setStatusErr(true);
-      setStatusMsg(
-        isAr
-          ? `تعذر قراءة الملف: ${err instanceof Error ? err.message : 'خطأ غير معروف'}`
-          : `Failed to parse file: ${err instanceof Error ? err.message : 'Unknown error'}`
-      );
+      const text = await extractCurriculumFileText(file);
+      const courses = parseCurriculumText(text);
+      setParsedCourses(courses);
+    } finally {
+      setParsing(false);
     }
-    e.target.value = '';
   };
 
-  const handleConfirmCurriculum = () => {
-    if (!pendingFile || pendingFile.courses.length === 0) {
-      onToast(
-        isAr ? 'لا توجد مواد صالحة للاعتماد؛ جرّب PDF نصياً أو ملف CSV' : 'No courses detected',
-        'error'
-      );
-      return;
-    }
-    onSaveCurriculum({
-      university: university.trim() || (isAr ? 'جامعة جديدة' : 'New University'),
-      college: college.trim() || (isAr ? 'كلية عامة' : 'General College'),
-      major: major.trim() || (isAr ? 'تخصص مستورد' : 'Imported Major'),
-      fileName: pendingFile.fileName,
-      courses: pendingFile.courses,
-    });
-    setPendingFile(null);
+  const confirmUpload = () => {
+    if (parsedCourses.length === 0) return;
+    const profile: CurriculumProfile = {
+      id: `custom_${Date.now()}`,
+      university: university.trim() || sourceFile,
+      college: '',
+      major: major.trim() || `${parsedCourses.length} ${dict.coursesWord}`,
+      sourceFile,
+      importedAt: new Date().toISOString(),
+      courses: parsedCourses,
+    };
+    onSaveUploadedProfile(profile);
+    setParsedCourses([]);
     setUniversity('');
-    setCollege('');
     setMajor('');
-    setStatusMsg('');
+    setSourceFile('');
     onClose();
   };
 
   return (
     <ModalShell
       open={open}
-      title={isAr ? 'مكتبة الخطط والتخصصات' : 'Curriculum Library'}
-      subtitle={
-        isAr
-          ? 'ارفع ملف توصيف جامعي (PDF نصي أو CSV أو TXT) لبناء خطتك التفاعلية تلقائياً'
-          : 'Upload a syllabus or degree plan (text PDF, CSV, or TXT) to build your interactive roadmap'
-      }
-      onClose={onClose}
+      title={dict.templatesTitle}
+      subtitle={dict.templatesSub}
+      icon={<FolderOpen className="w-4 h-4" />}
       maxWidth="max-w-2xl"
+      onClose={onClose}
     >
-      <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 space-y-3">
-        <label className="block text-xs font-bold text-sky-600 dark:text-sky-400">
-          {isAr ? 'رفع ملف التوصيف الجامعي' : 'Upload Curriculum File'}
-        </label>
-        <input
-          type="file"
-          accept="application/pdf,.pdf,.txt,.csv,text/plain,text/csv"
-          onChange={handleFileChange}
-          className="w-full text-xs text-slate-600 dark:text-slate-300 file:me-3 file:px-3.5 file:py-2 file:rounded-xl file:border-0 file:bg-sky-600 file:text-white file:font-bold file:cursor-pointer"
-        />
-        {statusMsg && (
-          <p
-            className={`text-xs font-medium ${
-              statusErr ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {statusMsg}
-          </p>
+      {/* Upload Any University Curriculum File */}
+      <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            {dict.uploadCurriculumLbl}
+          </span>
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>{parsing ? '...' : 'PDF / CSV / TXT'}</span>
+            <input
+              type="file"
+              accept=".pdf,.csv,.txt"
+              className="hidden"
+              onChange={(e) => void handleFile(e.target.files?.[0])}
+            />
+          </label>
+        </div>
+
+        {parsedCourses.length > 0 && (
+          <div className="space-y-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={university}
+                onChange={(e) => setUniversity(e.target.value)}
+                placeholder={dict.universityNameLbl}
+                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={major}
+                onChange={(e) => setMajor(e.target.value)}
+                placeholder={dict.majorNameLbl}
+                className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#248A3D] dark:text-[#30D158]">
+                ✓ {parsedCourses.length} {dict.coursesWord} ({sourceFile})
+              </span>
+              <button
+                type="button"
+                onClick={confirmUpload}
+                className="px-4 py-2 rounded-xl bg-[#248A3D] dark:bg-[#30D158] text-white dark:text-black text-xs font-bold"
+              >
+                {dict.confirmActivateCurriculum}
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
-      {pendingFile && (
-        <div className="space-y-3 pt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input
-              type="text"
-              value={university}
-              onChange={(e) => setUniversity(e.target.value)}
-              placeholder={isAr ? 'اسم الجامعة' : 'University'}
-              className="bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
-            />
-            <input
-              type="text"
-              value={college}
-              onChange={(e) => setCollege(e.target.value)}
-              placeholder={isAr ? 'اسم الكلية' : 'College'}
-              className="bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
-            />
-            <input
-              type="text"
-              value={major}
-              onChange={(e) => setMajor(e.target.value)}
-              placeholder={isAr ? 'اسم التخصص' : 'Major'}
-              className="bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
-            />
-          </div>
+      {/* Start Blank Plan */}
+      <button
+        type="button"
+        onClick={() => {
+          onStartBlank();
+          onClose();
+        }}
+        className="w-full p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-dashed border-black/[0.14] dark:border-white/[0.16] flex items-center justify-center gap-2 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+      >
+        <FilePlus2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+        <span>{dict.startBlankPlan}</span>
+      </button>
 
-          <div className="max-h-52 overflow-y-auto divide-y divide-slate-200/70 dark:divide-white/[0.06] border border-slate-200 dark:border-white/[0.08] rounded-xl px-3">
-            {pendingFile.courses.slice(0, 60).map((c) => (
-              <div key={c.code} className="py-2 flex items-center justify-between gap-2 text-xs">
-                <span className="truncate">
-                  <strong className="text-amber-600 dark:text-amber-400 font-num me-1.5">
-                    {c.code}
-                  </strong>
-                  <span className="text-slate-700 dark:text-slate-200">{c.nameAr}</span>
-                </span>
-                <span className="text-slate-500 font-num shrink-0">{c.ch} CH</span>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleConfirmCurriculum}
-            className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold"
-          >
-            {isAr ? 'اعتماد الخطة وتفعيلها الآن' : 'Confirm & Activate Curriculum'}
-          </button>
-        </div>
-      )}
-
-      {/* Existing Profiles */}
-      <div className="space-y-2.5 pt-2">
-        <h4 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
-          {isAr ? 'الخطط المتوفرة في مكتبتك' : 'Available Curricula'}
-        </h4>
-        <div className="divide-y divide-slate-200/80 dark:divide-white/[0.07] border border-slate-200 dark:border-white/[0.08] rounded-xl px-4">
-          {(state.curriculumProfiles.length > 0
-            ? state.curriculumProfiles
-            : [BUILTIN_LUSAIL_PROFILE]
-          ).map((p) => {
-            const active = p.id === state.activeCurriculumId;
+      {/* Saved User Profiles */}
+      {profiles.length > 0 && (
+        <div className="space-y-2">
+          {profiles.map((p) => {
+            const isAct = p.id === activeId;
             return (
-              <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+              <div
+                key={p.id}
+                className="p-3.5 rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3"
+              >
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {isAr ? p.major : p.majorEn || p.major}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {isAr ? p.university : p.universityEn || p.university} · {p.courses.length}{' '}
-                    {isAr ? 'مقرر' : 'courses'}
-                    {p.sharedCourseCodes?.length
-                      ? ` · ${p.sharedCourseCodes.length} ${isAr ? 'مشتركة' : 'shared'}`
-                      : ''}
-                  </p>
+                  <div className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                    {p.university} — {p.major}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#86868B]">
+                    {p.courses.length} {dict.coursesWord}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onActivateProfile(p.id);
-                    onClose();
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-                    active
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                      : 'bg-slate-100 dark:bg-white/[0.07] hover:bg-amber-500 hover:text-slate-950 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {active ? (isAr ? 'مفعلة' : 'Active') : isAr ? 'استخدام' : 'Activate'}
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {isAct ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#248A3D]/12 text-[#248A3D] dark:text-[#30D158] text-[11px] font-bold">
+                      <Check className="w-3 h-3" />
+                      {dict.activeBadge}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onActivateProfile(p);
+                        onClose();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#0071E3] text-white text-[11px] font-bold"
+                    >
+                      {dict.activateBtn}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteProfile(p.id)}
+                    className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
-      </div>
-    </ModalShell>
-  );
-}
-
-/* ============================================================================
-   7. ACADEMIC RECORD & PROGRAMS MODAL
-============================================================================ */
-export function AcademicRecordModal({
-  open,
-  state,
-  onClose,
-  onAddRecord,
-  onAddProgram,
-  onApplyMatches,
-  onToast,
-}: {
-  open: boolean;
-  state: AppState;
-  onClose: () => void;
-  onAddRecord: (entry: {
-    code: string;
-    name: string;
-    credits: number;
-    grade: string;
-    term: string;
-    sourceProgram: string;
-  }) => void;
-  onAddProgram: (entry: { name: string; type: string; requiredCredits: number }) => void;
-  onApplyMatches: (programId: string) => void;
-  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
-}) {
-  const isAr = state.lang === 'ar';
-  const [recCode, setRecCode] = useState('');
-  const [recName, setRecName] = useState('');
-  const [recCredits, setRecCredits] = useState(3);
-  const [recGrade, setRecGrade] = useState('A');
-  const [recTerm, setRecTerm] = useState('');
-  const [recSource, setRecSource] = useState('');
-
-  const [progName, setProgName] = useState('');
-  const [progType, setProgType] = useState('بكالوريوس');
-  const [progCredits, setProgCredits] = useState(30);
-
-  const handleAddRec = () => {
-    const code = recCode.trim().toUpperCase();
-    const name = recName.trim();
-    if (!code || !name) {
-      onToast(isAr ? 'أدخل رمز المادة واسمها' : 'Enter course code and title', 'error');
-      return;
-    }
-    if (state.academicRecord.some((r) => r.code === code)) {
-      onToast(isAr ? 'المادة موجودة في السجل مسبقاً' : 'Course already in record', 'error');
-      return;
-    }
-    onAddRecord({
-      code,
-      name,
-      credits: Math.min(30, Math.max(1, Number(recCredits) || 3)),
-      grade: recGrade.trim().toUpperCase(),
-      term: recTerm.trim(),
-      sourceProgram: recSource.trim(),
-    });
-    setRecCode('');
-    setRecName('');
-    setRecTerm('');
-    setRecSource('');
-  };
-
-  const handleAddProg = () => {
-    const name = progName.trim();
-    if (!name) {
-      onToast(isAr ? 'أدخل اسم البرنامج' : 'Enter program name', 'error');
-      return;
-    }
-    onAddProgram({
-      name,
-      type: progType,
-      requiredCredits: Math.min(500, Math.max(1, Number(progCredits) || 30)),
-    });
-    setProgName('');
-  };
-
-  return (
-    <ModalShell
-      open={open}
-      title={isAr ? 'السجل الأكاديمي والبرامج الإضافية' : 'Academic Record & Programs'}
-      subtitle={
-        isAr
-          ? 'وثّق المقررات التي درستها سابقاً وطابقها تلقائياً مع أي برنامج أو شهادة جديدة'
-          : 'Log previously completed courses and match transfer credits across programs'
-      }
-      onClose={onClose}
-      maxWidth="max-w-2xl"
-    >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 space-y-2.5">
-          <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
-            {isAr ? 'إضافة مادة منجزة للسجل' : 'Add Completed Course'}
-          </h4>
-          <input
-            value={recCode}
-            onChange={(e) => setRecCode(e.target.value)}
-            placeholder={isAr ? 'الرمز (مثال: MATH 110)' : 'Code (e.g., MATH 110)'}
-            className="w-full bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs uppercase text-slate-900 dark:text-white"
-          />
-          <input
-            value={recName}
-            onChange={(e) => setRecName(e.target.value)}
-            placeholder={isAr ? 'اسم المادة' : 'Course Title'}
-            className="w-full bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min={1}
-              max={30}
-              value={recCredits}
-              onChange={(e) => setRecCredits(Number(e.target.value) || 3)}
-              className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs font-num text-slate-900 dark:text-white"
-            />
-            <input
-              value={recGrade}
-              onChange={(e) => setRecGrade(e.target.value)}
-              placeholder="A"
-              className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs uppercase text-slate-900 dark:text-white"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              value={recTerm}
-              onChange={(e) => setRecTerm(e.target.value)}
-              placeholder={isAr ? 'الفصل' : 'Term'}
-              className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
-            />
-            <input
-              value={recSource}
-              onChange={(e) => setRecSource(e.target.value)}
-              placeholder={isAr ? 'البرنامج السابق' : 'Prior Program'}
-              className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleAddRec}
-            className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إضافة للسجل' : 'Add to Record'}</span>
-          </button>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 space-y-2.5">
-          <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
-            {isAr ? 'إضافة برنامج أو شهادة' : 'Add Program / Certificate'}
-          </h4>
-          <input
-            value={progName}
-            onChange={(e) => setProgName(e.target.value)}
-            placeholder={isAr ? 'مثال: شهادة إدارة المخاطر' : 'e.g., Risk Management Certificate'}
-            className="w-full bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
-          />
-          <select
-            value={progType}
-            onChange={(e) => setProgType(e.target.value)}
-            className="w-full bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
-          >
-            <option value="بكالوريوس">{isAr ? 'بكالوريوس' : 'Bachelor'}</option>
-            <option value="ماجستير">{isAr ? 'ماجستير' : 'Master'}</option>
-            <option value="دبلوم">{isAr ? 'دبلوم' : 'Diploma'}</option>
-            <option value="شهادة">{isAr ? 'شهادة مهنية' : 'Certificate'}</option>
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={500}
-            value={progCredits}
-            onChange={(e) => setProgCredits(Number(e.target.value) || 30)}
-            className="w-full bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs font-num text-slate-900 dark:text-white"
-          />
-          <button
-            type="button"
-            onClick={handleAddProg}
-            className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold"
-          >
-            {isAr ? 'حفظ البرنامج' : 'Save Program'}
-          </button>
-        </div>
-      </div>
-
-      {state.programs.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
-            {isAr ? 'البرامج المسجلة' : 'Programs'}
-          </h4>
-          <div className="space-y-2">
-            {state.programs.map((p) => (
-              <div
-                key={p.id}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-3"
-              >
-                <div className="text-xs">
-                  <p className="font-bold text-slate-900 dark:text-white">{p.name}</p>
-                  <p className="text-slate-500 dark:text-slate-400">
-                    {p.type} · {p.requiredCredits} CH · {p.matchedCodes.length}{' '}
-                    {isAr ? 'مواد مطابقة' : 'matched'}
-                  </p>
-                </div>
-                {p.matchedCodes.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onApplyMatches(p.id)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold whitespace-nowrap"
-                  >
-                    {isAr ? 'احتساب في الخطة' : 'Apply Credits'}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
+      {/* Optional Starter Templates (General Business, CS, Lusail SCM) */}
       <div className="space-y-2">
-        <h4 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
-          {isAr
-            ? `المواد الموثقة (${state.academicRecord.length})`
-            : `Recorded Courses (${state.academicRecord.length})`}
-        </h4>
-        {state.academicRecord.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isAr ? 'لا توجد مواد في السجل بعد.' : 'No recorded courses yet.'}
-          </p>
-        ) : (
-          <div className="max-h-44 overflow-y-auto divide-y divide-slate-200/70 dark:divide-white/[0.07] border border-slate-200 dark:border-white/[0.08] rounded-xl px-3">
-            {state.academicRecord.map((c) => (
-              <div key={c.id} className="py-2 flex items-center justify-between text-xs">
-                <span>
-                  <strong className="text-amber-600 dark:text-amber-400 font-num me-1.5">
-                    {c.code}
-                  </strong>
-                  <span className="text-slate-800 dark:text-slate-200">{c.name}</span>
-                </span>
-                <span className="text-slate-500 font-num">
-                  {c.credits} CH · {c.grade || '—'}
-                </span>
+        {STARTER_TEMPLATES.map((tpl) => {
+          const isAct = tpl.id === activeId;
+          return (
+            <div
+              key={tpl.id}
+              className="p-3.5 rounded-2xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                  {tpl.major}
+                </div>
+                <div className="text-[11px] text-[#6E6E73] dark:text-[#86868B] truncate">
+                  {tpl.university} · {tpl.courses.length} {dict.coursesWord}
+                </div>
               </div>
-            ))}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => {
+                  onActivateProfile(tpl);
+                  onClose();
+                }}
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                  isAct
+                    ? 'bg-[#248A3D]/12 text-[#248A3D] dark:text-[#30D158]'
+                    : 'bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-[#0071E3] hover:text-white text-[#1D1D1F] dark:text-[#F5F5F7]'
+                }`}
+              >
+                {isAct ? dict.activeBadge : dict.activateBtn}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </ModalShell>
   );
 }
 
-/* ============================================================================
-   8. BACKUP & EXPORT MODAL
-============================================================================ */
+/* 7. Backup & Data Management Modal */
 export function BackupModal({
   open,
-  state,
+  lastBackupAt,
+  dict,
   onClose,
   onExportJson,
   onImportJson,
   onExportCsv,
+  onClearData,
 }: {
   open: boolean;
-  state: AppState;
+  lastBackupAt: string | null;
+  dict: LocaleDict;
   onClose: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onExportCsv: () => void;
+  onClearData: () => void;
 }) {
-  const isAr = state.lang === 'ar';
-  const lastBackupText = state.lastBackupAt
-    ? new Date(state.lastBackupAt).toLocaleString(isAr ? 'ar-SA' : 'en-US')
-    : isAr
-      ? 'لم يتم إنشاء نسخة خارجية بعد'
-      : 'No external backup exported yet';
-
   return (
     <ModalShell
       open={open}
-      title={isAr ? 'النسخ الاحتياطي وتصدير البيانات' : 'Backup & Data Export'}
+      title={dict.backupTitle}
+      subtitle={
+        lastBackupAt
+          ? `${dict.lastBackupPrefix}: ${new Date(lastBackupAt).toLocaleString()}`
+          : dict.noBackupYet
+      }
+      icon={<FileCode2 className="w-4 h-4" />}
       onClose={onClose}
-      maxWidth="max-w-md"
     >
-      <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/[0.08] rounded-xl p-3">
-        {isAr ? `آخر نسخة خارجية: ${lastBackupText}` : `Last external backup: ${lastBackupText}`}
-      </p>
-
       <div className="space-y-2.5">
         <button
           type="button"
           onClick={onExportJson}
-          className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0E14] hover:border-amber-500/50 border border-slate-200 dark:border-white/[0.08] flex items-center justify-between transition-colors"
+          className="w-full py-3 px-4 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
         >
-          <span className="flex items-center gap-3 text-xs font-bold text-slate-900 dark:text-white">
-            <FileCode2 className="w-4 h-4 text-amber-500" />
-            <span>{isAr ? 'تصدير نسخة احتياطية كاملة (JSON)' : 'Export Full Backup (JSON)'}</span>
-          </span>
-          <Download className="w-4 h-4 text-slate-400" />
+          <Download className="w-4 h-4" />
+          <span>{dict.exportJson}</span>
         </button>
 
-        <label className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0E14] hover:border-sky-500/50 border border-slate-200 dark:border-white/[0.08] flex items-center justify-between cursor-pointer transition-colors">
-          <span className="flex items-center gap-3 text-xs font-bold text-slate-900 dark:text-white">
-            <Upload className="w-4 h-4 text-sky-500" />
-            <span>{isAr ? 'استعادة من ملف نسخة احتياطية (JSON)' : 'Restore from Backup (JSON)'}</span>
-          </span>
+        <label className="w-full py-3 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+          <Upload className="w-4 h-4" />
+          <span>{dict.importJson}</span>
           <input
             type="file"
             accept=".json,application/json"
+            className="hidden"
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onImportJson(file);
+              const f = e.target.files?.[0];
+              if (f) onImportJson(f);
               e.target.value = '';
             }}
-            className="hidden"
           />
-          <FolderOpen className="w-4 h-4 text-slate-400" />
         </label>
 
         <button
           type="button"
           onClick={onExportCsv}
-          className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0E14] hover:border-emerald-500/50 border border-slate-200 dark:border-white/[0.08] flex items-center justify-between transition-colors"
+          className="w-full py-3 px-4 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-2 transition-colors"
         >
-          <span className="flex items-center gap-3 text-xs font-bold text-slate-900 dark:text-white">
-            <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
-            <span>{isAr ? 'تصدير الخطة الدراسية إلى Excel (CSV)' : 'Export Degree Plan to CSV'}</span>
-          </span>
-          <Download className="w-4 h-4 text-slate-400" />
+          <FileSpreadsheet className="w-4 h-4" />
+          <span>{dict.exportCsv}</span>
         </button>
+
+        <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onClearData();
+            }}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>{dict.clearLocalData}</span>
+          </button>
+        </div>
       </div>
     </ModalShell>
   );
 }
 
-/* ============================================================================
-   9. IN-APP CONFIRM DIALOG (Replaces window.confirm cleanly)
-============================================================================ */
+/* 8. Confirm Dialog */
 export function ConfirmDialog({
   dialog,
   cancelLabel,
@@ -1702,22 +1113,21 @@ export function ConfirmDialog({
 }) {
   if (!dialog) return null;
   return (
-    <ModalShell open={Boolean(dialog)} title={dialog.title} onClose={onClose} maxWidth="max-w-sm">
-      <div className="flex items-start gap-3">
-        <AlertTriangle
-          className={`w-5 h-5 shrink-0 mt-0.5 ${
-            dialog.destructive ? 'text-rose-500' : 'text-amber-500'
-          }`}
-        />
-        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          {dialog.message}
-        </p>
-      </div>
+    <ModalShell
+      open={Boolean(dialog)}
+      title={dialog.title}
+      icon={<AlertTriangle className="w-4 h-4" />}
+      maxWidth="max-w-sm"
+      onClose={onClose}
+    >
+      <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+        {dialog.message}
+      </p>
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-300"
+          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
         >
           {cancelLabel}
         </button>
@@ -1727,10 +1137,10 @@ export function ConfirmDialog({
             dialog.onConfirm();
             onClose();
           }}
-          className={`px-5 py-2 rounded-xl text-xs font-extrabold text-white ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold text-white ${
             dialog.destructive
-              ? 'bg-rose-600 hover:bg-rose-500'
-              : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              ? 'bg-[#D70015] hover:bg-[#B80012]'
+              : 'bg-[#0071E3] hover:bg-[#0077ED]'
           }`}
         >
           {dialog.confirmLabel}

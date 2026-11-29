@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
-  Database,
+  Cloud,
   GraduationCap,
   Info,
-  Languages,
+  Mail,
   Moon,
+  RefreshCw,
   Settings,
-  Share2,
   Sun,
-  AlertCircle,
+  UserCheck,
+  UserCircle2,
 } from 'lucide-react';
+import { onAuthStateChanged, reload, type User } from 'firebase/auth';
+import { AuthModal } from './components/AuthModal';
 import { CourseDrawer } from './components/CourseDrawer';
 import { DashboardView } from './components/DashboardView';
 import { DegreePlanView } from './components/DegreePlanView';
 import {
-  AcademicRecordModal,
   AddActiveCourseModal,
   BackupModal,
   BulkImportModal,
@@ -29,24 +32,34 @@ import { SemesterPlannerView } from './components/SemesterPlannerView';
 import { Sidebar } from './components/Sidebar';
 import { SimulatorView } from './components/SimulatorView';
 import {
-  BUILTIN_LUSAIL_PROFILE,
   createAssessmentPreset,
   createInitialState,
-  DEFAULT_ACTIVE_COURSES,
+  DEFAULT_CONFIG,
   getDefaultTermLabel,
-  LEGACY_STORAGE_KEY,
-  LUSAIL_SCM_PLAN,
+  LEGACY_STORAGE_KEYS,
   SAFETY_BACKUP_KEY,
   STORAGE_KEY,
-  UNIVERSITY_PRESETS,
 } from './data/defaultPlan';
-import { I18N } from './data/i18n';
+import {
+  auth,
+  loadUserWorkspace,
+  loginWithEmail,
+  loginWithGoogle,
+  logoutUser,
+  registerWithEmail,
+  resendVerificationEmail,
+  resetEmailPassword,
+  saveUserWorkspace,
+} from './firebase';
+import { getLocale, isRtlLanguage, LANGUAGE_OPTIONS } from './locales';
 import type {
   ActiveCourse,
   AppState,
   CompletedArchiveItem,
   ConfirmModalState,
   CourseStatus,
+  CurriculumProfile,
+  Language,
   NavTab,
   PlanCourse,
   ToastItem,
@@ -59,872 +72,773 @@ import {
   decodeTemplatePayload,
   encodeTemplatePayload,
   getGradeInfo,
-  rebuildSharedCourseLinks,
+  normalizeCodeKey,
   recalculateGatewayUnlocks,
   syncArchiveWithPlan,
 } from './utils/academicEngine';
 
-function loadInitialState(): { state: AppState; importedTemplate: boolean } {
-  const hash = window.location.hash;
-  if (hash && hash.startsWith('#template=')) {
-    const decoded = decodeTemplatePayload(hash.replace('#template=', ''));
-    if (decoded && decoded.plan.length > 0) {
-      const fresh = createInitialState();
-      const nextPlan = recalculateGatewayUnlocks(
-        decoded.plan.map((p) => ({
-          ...p,
-          status: 'remaining' as const,
-          term: '',
-          prereqs: Array.isArray(p.prereqs) ? p.prereqs : [],
-        }))
-      );
-      fresh.config = { ...fresh.config, ...(decoded.config || {}) };
-      fresh.plan = nextPlan;
-      fresh.activeCourses = [];
-      fresh.completedArchive = [];
-      fresh.selectedSimCode = '';
-      const sharedProfileId = `shared_${Date.now()}`;
-      fresh.curriculumProfiles = [
-        ...fresh.curriculumProfiles,
-        {
-          id: sharedProfileId,
-          university: fresh.config.uniNameAr,
-          universityEn: fresh.config.uniNameEn,
-          college: fresh.config.majorNameAr,
-          major: fresh.config.majorNameAr,
-          majorEn: fresh.config.majorNameEn,
-          sourceFile: 'Shared Template Link',
-          importedAt: new Date().toISOString(),
-          courses: nextPlan,
-        },
-      ];
-      fresh.activeCurriculumId = sharedProfileId;
-      window.history.replaceState(null, '', window.location.pathname);
-      return { state: fresh, importedTemplate: true };
-    }
-  }
+function hydrateState(raw: unknown): AppState {
+  const base = createInitialState();
+  if (!raw || typeof raw !== 'object') return base;
 
+  const data = raw as Record<string, unknown>;
+  const rawConfig = (data.config || {}) as Record<string, unknown>;
+
+  const lang: Language =
+    data.lang === 'en' || data.lang === 'fr' || data.lang === 'ar' ? data.lang : 'ar';
+
+  // Graceful migration from older uniNameAr/majorNameAr format
+  const migratedUniName =
+    typeof rawConfig.universityName === 'string'
+      ? rawConfig.universityName
+      : typeof rawConfig.uniNameAr === 'string'
+        ? rawConfig.uniNameAr
+        : '';
+  const migratedMajorName =
+    typeof rawConfig.majorName === 'string'
+      ? rawConfig.majorName
+      : typeof rawConfig.majorNameAr === 'string'
+        ? rawConfig.majorNameAr
+        : '';
+
+  const config: UniversityConfig = {
+    universityName: migratedUniName,
+    collegeName: typeof rawConfig.collegeName === 'string' ? rawConfig.collegeName : '',
+    majorName: migratedMajorName,
+    totalCh: Number(rawConfig.totalCh) > 0 ? Number(rawConfig.totalCh) : DEFAULT_CONFIG.totalCh,
+    scale:
+      rawConfig.scale === 'minus' || rawConfig.scale === 'five' || rawConfig.scale === 'standard'
+        ? rawConfig.scale
+        : 'standard',
+    internshipCh:
+      typeof rawConfig.internshipCh === 'number'
+        ? rawConfig.internshipCh
+        : DEFAULT_CONFIG.internshipCh,
+    absenceLimit:
+      typeof rawConfig.absenceLimit === 'number'
+        ? rawConfig.absenceLimit
+        : DEFAULT_CONFIG.absenceLimit,
+  };
+
+  const rawPlan = Array.isArray(data.plan) ? (data.plan as PlanCourse[]) : base.plan;
+  const plan = recalculateGatewayUnlocks(rawPlan);
+
+  const activeCourses = Array.isArray(data.activeCourses)
+    ? (data.activeCourses as ActiveCourse[])
+    : base.activeCourses;
+
+  const archive = syncArchiveWithPlan(
+    plan,
+    Array.isArray(data.completedArchive) ? (data.completedArchive as CompletedArchiveItem[]) : []
+  );
+
+  return {
+    ...base,
+    lang,
+    theme: data.theme === 'light' ? 'light' : 'dark',
+    activeTab:
+      data.activeTab === 'dashboard' ||
+      data.activeTab === 'simulator' ||
+      data.activeTab === 'plan' ||
+      data.activeTab === 'planner'
+        ? data.activeTab
+        : 'dashboard',
+    planFilter:
+      data.planFilter === 'all' ||
+      data.planFilter === 'available' ||
+      data.planFilter === 'current' ||
+      data.planFilter === 'completed' ||
+      data.planFilter === 'gateway'
+        ? data.planFilter
+        : 'all',
+    planViewMode: data.planViewMode === 'table' ? 'table' : 'cards',
+    selectedSimCode:
+      typeof data.selectedSimCode === 'string' && data.selectedSimCode
+        ? data.selectedSimCode
+        : activeCourses[0]?.code || '',
+    curriculumProfiles: Array.isArray(data.curriculumProfiles)
+      ? (data.curriculumProfiles as CurriculumProfile[])
+      : [],
+    activeCurriculumId: typeof data.activeCurriculumId === 'string' ? data.activeCurriculumId : '',
+    academicRecord: Array.isArray(data.academicRecord) ? (data.academicRecord as AppState['academicRecord']) : [],
+    programs: Array.isArray(data.programs) ? (data.programs as AppState['programs']) : [],
+    activeProgramId: typeof data.activeProgramId === 'string' ? data.activeProgramId : null,
+    config,
+    prevCh: Number(data.prevCh) || 0,
+    prevGpa: Number(data.prevGpa) || 0,
+    plannerStartTerm:
+      typeof data.plannerStartTerm === 'string' && data.plannerStartTerm
+        ? data.plannerStartTerm
+        : base.plannerStartTerm,
+    plannerRegCh: Number(data.plannerRegCh) || 12,
+    plannerSumCh: typeof data.plannerSumCh === 'number' ? data.plannerSumCh : 6,
+    lastBackupAt: typeof data.lastBackupAt === 'string' ? data.lastBackupAt : null,
+    activeCourses,
+    completedArchive: archive,
+    plan,
+  };
+}
+
+function loadInitialState(): AppState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const base = createInitialState();
-      const mergedPlan =
-        Array.isArray(parsed.plan) && parsed.plan.length > 0
-          ? recalculateGatewayUnlocks(parsed.plan)
-          : recalculateGatewayUnlocks(base.plan);
-      const mergedArchive = syncArchiveWithPlan(
-        mergedPlan,
-        Array.isArray(parsed.completedArchive) ? parsed.completedArchive : []
-      );
-      const mergedProfiles =
-        Array.isArray(parsed.curriculumProfiles) && parsed.curriculumProfiles.length > 0
-          ? parsed.curriculumProfiles
-          : base.curriculumProfiles;
-
-      const merged: AppState = {
-        ...base,
-        ...parsed,
-        version: '5.0',
-        theme: parsed.theme === 'light' ? 'light' : 'dark',
-        lang: parsed.lang === 'en' ? 'en' : 'ar',
-        config: { ...base.config, ...(parsed.config || {}) },
-        plan: mergedPlan,
-        completedArchive: mergedArchive,
-        activeCourses: Array.isArray(parsed.activeCourses)
-          ? parsed.activeCourses
-          : base.activeCourses,
-        curriculumProfiles: mergedProfiles,
-        academicRecord: Array.isArray(parsed.academicRecord) ? parsed.academicRecord : [],
-        programs: Array.isArray(parsed.programs) ? parsed.programs : [],
-      };
-      return { state: merged, importedTemplate: false };
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return hydrateState(JSON.parse(raw));
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      const legacy = localStorage.getItem(legacyKey);
+      if (legacy) return hydrateState(JSON.parse(legacy));
     }
   } catch {
-    // Fall back to fresh default state
+    // Fallback cleanly to initial universal state
   }
-
-  const fresh = createInitialState();
-  fresh.plan = recalculateGatewayUnlocks(fresh.plan);
-  return { state: fresh, importedTemplate: false };
+  return createInitialState();
 }
 
 export default function App() {
-  const [initResult] = useState(loadInitialState);
-  const [state, setState] = useState<AppState>(initResult.state);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [state, setState] = useState<AppState>(() => loadInitialState());
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudLoaded, setCloudLoaded] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
-  // Active modals & drawers
+  // Modals & Drawer state
   const [drawerCode, setDrawerCode] = useState<string | null>(null);
-  const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [addActiveOpen, setAddActiveOpen] = useState(false);
+  const [planCourseModalOpen, setPlanCourseModalOpen] = useState(false);
+  const [editingPlanCourse, setEditingPlanCourse] = useState<PlanCourse | null>(null);
   const [editingCompleted, setEditingCompleted] = useState<CompletedArchiveItem | null>(null);
-  const [planCourseModal, setPlanCourseModal] = useState<{
-    open: boolean;
-    editing: PlanCourse | null;
-  }>({ open: false, editing: null });
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [curriculumOpen, setCurriculumOpen] = useState(false);
-  const [academicRecordOpen, setAcademicRecordOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmModalState | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const dict = I18N[state.lang];
-  const isAr = state.lang === 'ar';
+  const skipNextCloudSave = useRef(false);
+  const dict = useMemo(() => getLocale(state.lang), [state.lang]);
   const stats = useMemo(() => calcOverallStats(state), [state]);
 
-  const showToast = (message: string, type: ToastItem['type'] = 'info') => {
-    const id = Date.now() + Math.floor(Math.random() * 1000);
-    setToasts((prev) => [...prev, { id, message, type }]);
+  const showToast = (message: string, type: ToastItem['type'] = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
   };
 
+  // Sync HTML lang, dir, and dark class
   useEffect(() => {
-    if (initResult.importedTemplate) {
-      showToast(
-        isAr ? 'تم استيراد قالب التخصص المشترك بنجاح!' : 'Shared curriculum template imported!',
-        'success'
-      );
+    const html = document.documentElement;
+    html.lang = state.lang;
+    html.dir = isRtlLanguage(state.lang) ? 'rtl' : 'ltr';
+    if (state.theme === 'dark') {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
     }
-    // Run once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [state.lang, state.theme]);
 
-  // Persist to localStorage + sync <html> lang/dir/dark class
+  // Persist to localStorage automatically
   useEffect(() => {
-    const root = document.documentElement;
-    root.lang = state.lang;
-    root.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
-    root.classList.toggle('dark', state.theme === 'dark');
-
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota errors gracefully
     }
   }, [state]);
 
-  const activeDrawerCourse = useMemo(
-    () => (drawerCode ? state.activeCourses.find((c) => c.code === drawerCode) || null : null),
-    [drawerCode, state.activeCourses]
-  );
+  // Firebase Auth listener + load cloud workspace for verified users
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser && nextUser.emailVerified) {
+        setSyncing(true);
+        try {
+          const remote = await loadUserWorkspace(nextUser);
+          if (remote) {
+            skipNextCloudSave.current = true;
+            setState((prev) => hydrateState({ ...prev, ...remote }));
+          }
+          setCloudLoaded(true);
+        } catch (err) {
+          console.error('Failed loading cloud workspace:', err);
+        } finally {
+          setSyncing(false);
+        }
+      } else {
+        setCloudLoaded(false);
+      }
+    });
+    return () => unsub();
+  }, []);
 
-  // =========================================================================
-  // STATE HANDLERS
-  // =========================================================================
-  const updatePrevStats = (prevCh: number, prevGpa: number) => {
-    setState((prev) => ({ ...prev, prevCh, prevGpa }));
-  };
+  // Debounced auto-save to Firestore whenever verified user updates state
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || !cloudLoaded) return;
+    if (skipNextCloudSave.current) {
+      skipNextCloudSave.current = false;
+      return;
+    }
 
-  const setCourseAttendance = (code: string, value: number) => {
-    const clamped = Math.min(100, Math.max(0, Number(value) || 0));
-    setState((prev) => ({
-      ...prev,
-      activeCourses: prev.activeCourses.map((c) =>
-        c.code === code ? { ...c, attendance: clamped } : c
-      ),
-    }));
-  };
+    const timer = window.setTimeout(async () => {
+      setSyncing(true);
+      try {
+        await saveUserWorkspace(user, state);
+      } catch (err) {
+        console.error('Failed saving cloud workspace:', err);
+      } finally {
+        setSyncing(false);
+      }
+    }, 850);
 
-  const toggleCourseExcuse = (code: string) => {
-    setState((prev) => ({
-      ...prev,
-      activeCourses: prev.activeCourses.map((c) =>
-        c.code === code ? { ...c, pendingExcuse: !c.pendingExcuse } : c
-      ),
-    }));
-  };
+    return () => window.clearTimeout(timer);
+  }, [state, user, authReady, cloudLoaded]);
 
+  // URL #template= safe importer
+  useEffect(() => {
+    const hash = window.location.hash || '';
+    if (!hash.startsWith('#template=')) return;
+    const decoded = decodeTemplatePayload(hash.slice('#template='.length));
+    if (!decoded || decoded.plan.length === 0) return;
+
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setConfirmDialog({
+      title:
+        state.lang === 'ar'
+          ? 'استيراد خطة دراسية مشتركة'
+          : state.lang === 'fr'
+            ? 'Importer un plan partagé'
+            : 'Import Shared Degree Plan',
+      message:
+        state.lang === 'ar'
+          ? `تم استلام خطة تحتوي على ${decoded.plan.length} مقرر. هل تريد استبدال خطتك الحالية بها؟`
+          : state.lang === 'fr'
+            ? `Un plan contenant ${decoded.plan.length} cours a été détecté. Voulez-vous remplacer votre plan actuel ?`
+            : `A shared plan with ${decoded.plan.length} courses was detected. Replace your current plan?`,
+      confirmLabel: dict.saveChanges,
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          config: { ...prev.config, ...decoded.config },
+          plan: recalculateGatewayUnlocks(
+            decoded.plan.map((p) => ({ ...p, status: 'remaining', term: '' }))
+          ),
+          activeCourses: [],
+          completedArchive: [],
+        }));
+        showToast(
+          state.lang === 'ar'
+            ? 'تم استيراد الخطة بنجاح'
+            : state.lang === 'fr'
+              ? 'Plan importé avec succès'
+              : 'Plan imported successfully'
+        );
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // State updaters
   const handleAddActiveCourse = (course: ActiveCourse) => {
     setState((prev) => {
-      const nextPlan = prev.plan.map((p) =>
-        p.code.toUpperCase() === course.code.toUpperCase() && p.status === 'remaining'
-          ? { ...p, status: 'current' as const, term: p.term || getDefaultTermLabel(prev.lang) }
-          : p
+      const existsInActive = prev.activeCourses.some(
+        (c) => normalizeCodeKey(c.code) === normalizeCodeKey(course.code)
       );
+      const nextActive = existsInActive
+        ? prev.activeCourses.map((c) =>
+            normalizeCodeKey(c.code) === normalizeCodeKey(course.code) ? course : c
+          )
+        : [...prev.activeCourses, course];
+
+      const inPlan = prev.plan.some(
+        (p) => normalizeCodeKey(p.code) === normalizeCodeKey(course.code)
+      );
+      const nextPlan = inPlan
+        ? prev.plan.map((p) =>
+            normalizeCodeKey(p.code) === normalizeCodeKey(course.code)
+              ? { ...p, status: 'current' as CourseStatus, term: p.term || getDefaultTermLabel(prev.lang) }
+              : p
+          )
+        : recalculateGatewayUnlocks([
+            ...prev.plan,
+            {
+              code: course.code,
+              name: course.name,
+              ch: course.ch,
+              cat: 'major',
+              prereqs: [],
+              status: 'current',
+              term: getDefaultTermLabel(prev.lang),
+            },
+          ]);
+
       return {
         ...prev,
-        plan: nextPlan,
-        activeCourses: [...prev.activeCourses, course],
+        activeCourses: nextActive,
         selectedSimCode: course.code,
+        plan: nextPlan,
       };
     });
     showToast(
-      isAr ? `تمت إضافة مقرر ${course.code} للفصل الحالي` : `Added ${course.code} to semester`,
-      'success'
+      state.lang === 'ar'
+        ? `تمت إضافة ${course.code} إلى الفصل الحالي`
+        : state.lang === 'fr'
+          ? `${course.code} ajouté au semestre`
+          : `Added ${course.code} to current semester`
     );
   };
 
-  const handleUpdateItemScore = (code: string, idx: number, score: number) => {
-    setState((prev) => ({
-      ...prev,
-      activeCourses: prev.activeCourses.map((c) => {
-        if (c.code !== code) return c;
-        const items = c.items.map((it, i) => {
-          if (i !== idx) return it;
-          const clamped = Math.min(Math.max(Number(score) || 0, 0), Number(it.max) || 100);
-          return { ...it, score: clamped };
-        });
-        return { ...c, items };
-      }),
-    }));
+  const handleRegisterPlanCourse = (code: string) => {
+    const planCourse = state.plan.find((p) => normalizeCodeKey(p.code) === normalizeCodeKey(code));
+    if (!planCourse) return;
+    handleAddActiveCourse({
+      code: planCourse.code,
+      name: planCourse.name,
+      ch: planCourse.ch || 3,
+      attendance: 100,
+      pendingExcuse: false,
+      excuseNote: '',
+      items: createAssessmentPreset('standard', state.lang),
+    });
   };
 
-  const handleToggleItemGraded = (code: string, idx: number) => {
+  const handleRemoveActiveCourse = (code: string) => {
+    setConfirmDialog({
+      title: dict.deleteLabel,
+      message:
+        state.lang === 'ar'
+          ? `هل تريد إزالة المقرر ${code} من الفصل الحالي؟`
+          : state.lang === 'fr'
+            ? `Retirer le cours ${code} du semestre en cours ?`
+            : `Remove ${code} from current semester?`,
+      confirmLabel: dict.deleteLabel,
+      destructive: true,
+      onConfirm: () => {
+        setState((prev) => {
+          const nextActive = prev.activeCourses.filter(
+            (c) => normalizeCodeKey(c.code) !== normalizeCodeKey(code)
+          );
+          const nextPlan = prev.plan.map((p) =>
+            normalizeCodeKey(p.code) === normalizeCodeKey(code) && p.status === 'current'
+              ? { ...p, status: 'remaining' as CourseStatus }
+              : p
+          );
+          return {
+            ...prev,
+            activeCourses: nextActive,
+            selectedSimCode:
+              prev.selectedSimCode === code ? nextActive[0]?.code || '' : prev.selectedSimCode,
+            plan: nextPlan,
+          };
+        });
+      },
+    });
+  };
+
+  const handleUpdateItem = (
+    code: string,
+    itemIndex: number,
+    patch: Partial<ActiveCourse['items'][number]>
+  ) => {
     setState((prev) => ({
       ...prev,
       activeCourses: prev.activeCourses.map((c) => {
-        if (c.code !== code) return c;
+        if (normalizeCodeKey(c.code) !== normalizeCodeKey(code)) return c;
         return {
           ...c,
-          items: c.items.map((it, i) => (i === idx ? { ...it, graded: !it.graded } : it)),
+          items: c.items.map((it, idx) => (idx === itemIndex ? { ...it, ...patch } : it)),
         };
       }),
     }));
   };
 
-  const handleAddAssessmentItem = (code: string) => {
+  const handleAddItem = (code: string) => {
     setState((prev) => ({
       ...prev,
       activeCourses: prev.activeCourses.map((c) => {
-        if (c.code !== code) return c;
-        const newItem = {
-          id: `item_${Date.now()}`,
-          nameAr: 'واجب / نشاط إضافي',
-          nameEn: 'Extra Assignment / Activity',
-          weight: 5,
-          max: 5,
-          score: 0,
-          graded: false,
+        if (normalizeCodeKey(c.code) !== normalizeCodeKey(code)) return c;
+        return {
+          ...c,
+          items: [
+            ...c.items,
+            {
+              id: `item_${Date.now()}`,
+              name: `${dict.addItem} ${c.items.length + 1}`,
+              weight: 10,
+              max: 10,
+              score: 0,
+              graded: false,
+            },
+          ],
         };
-        const items = [...c.items];
-        items.splice(Math.max(0, items.length - 1), 0, newItem);
-        return { ...c, items };
       }),
     }));
   };
 
-  const handleDeleteAssessmentItem = (code: string, idx: number) => {
+  const handleDeleteItem = (code: string, itemIndex: number) => {
     setState((prev) => ({
       ...prev,
       activeCourses: prev.activeCourses.map((c) => {
-        if (c.code !== code || c.items.length <= 1) return c;
-        return { ...c, items: c.items.filter((_, i) => i !== idx) };
+        if (normalizeCodeKey(c.code) !== normalizeCodeKey(code)) return c;
+        if (c.items.length <= 1) return c;
+        return {
+          ...c,
+          items: c.items.filter((_, idx) => idx !== itemIndex),
+        };
       }),
     }));
   };
 
-  const handleDeleteActiveCourse = (code: string) => {
+  const handleUpdateAttendance = (code: string, value: number) => {
+    const safe = Math.min(100, Math.max(0, value));
     setState((prev) => ({
       ...prev,
-      activeCourses: prev.activeCourses.filter((c) => c.code !== code),
+      activeCourses: prev.activeCourses.map((c) =>
+        normalizeCodeKey(c.code) === normalizeCodeKey(code) ? { ...c, attendance: safe } : c
+      ),
     }));
-    showToast(
-      isAr ? `تمت إزالة ${code} من الفصل الحالي` : `Removed ${code} from current semester`,
-      'info'
-    );
+  };
+
+  const handleToggleExcuse = (code: string, checked: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      activeCourses: prev.activeCourses.map((c) =>
+        normalizeCodeKey(c.code) === normalizeCodeKey(code)
+          ? {
+              ...c,
+              pendingExcuse: checked,
+              excuseNote: checked ? c.excuseNote || dict.excuseDefaultNote : '',
+            }
+          : c
+      ),
+    }));
+  };
+
+  const handleUpdateExcuseNote = (code: string, note: string) => {
+    setState((prev) => ({
+      ...prev,
+      activeCourses: prev.activeCourses.map((c) =>
+        normalizeCodeKey(c.code) === normalizeCodeKey(code) ? { ...c, excuseNote: note } : c
+      ),
+    }));
   };
 
   const handleApproveCourse = (code: string) => {
-    const course = state.activeCourses.find((c) => c.code === code);
+    const course = state.activeCourses.find(
+      (c) => normalizeCodeKey(c.code) === normalizeCodeKey(code)
+    );
     if (!course) return;
-    const m = calcCourseMetrics(course, state.config.scale);
-    const codeUpper = code.toUpperCase();
-    const defaultTerm = getDefaultTermLabel(state.lang);
+
+    const metrics = calcCourseMetrics(course, state.config.scale);
+    const termLabel = getDefaultTermLabel(state.lang);
 
     setState((prev) => {
-      const existsInPlan = prev.plan.some((p) => p.code.toUpperCase() === codeUpper);
-      let nextPlan: PlanCourse[];
+      const nextActive = prev.activeCourses.filter(
+        (c) => normalizeCodeKey(c.code) !== normalizeCodeKey(code)
+      );
+      const inPlan = prev.plan.some((p) => normalizeCodeKey(p.code) === normalizeCodeKey(code));
+      const nextPlan = inPlan
+        ? prev.plan.map((p) =>
+            normalizeCodeKey(p.code) === normalizeCodeKey(code)
+              ? {
+                  ...p,
+                  status: 'completed' as CourseStatus,
+                  term: p.term || termLabel,
+                  finalScore: metrics.projectedTotal,
+                  finalLetter: metrics.grade.letter,
+                  finalPoints: metrics.grade.points,
+                }
+              : p
+          )
+        : recalculateGatewayUnlocks([
+            ...prev.plan,
+            {
+              code: course.code,
+              name: course.name,
+              ch: course.ch,
+              cat: 'major',
+              prereqs: [],
+              status: 'completed',
+              term: termLabel,
+              finalScore: metrics.projectedTotal,
+              finalLetter: metrics.grade.letter,
+              finalPoints: metrics.grade.points,
+            },
+          ]);
 
-      if (existsInPlan) {
-        nextPlan = prev.plan.map((p) =>
-          p.code.toUpperCase() === codeUpper
-            ? {
-                ...p,
-                status: 'completed',
-                finalScore: m.projectedTotal,
-                finalLetter: m.grade.letter,
-                finalPoints: m.grade.points,
-                term: p.term || defaultTerm,
-              }
-            : p
-        );
-      } else {
-        nextPlan = [
-          ...prev.plan,
-          {
-            code: course.code,
-            nameAr: course.nameAr,
-            nameEn: course.nameEn || course.nameAr,
-            ch: course.ch,
-            cat: 'major',
-            prereqs: [],
-            status: 'completed',
-            term: defaultTerm,
-            finalScore: m.projectedTotal,
-            finalLetter: m.grade.letter,
-            finalPoints: m.grade.points,
-          },
-        ];
-      }
+      const archiveItem: CompletedArchiveItem = {
+        code: course.code,
+        name: course.name,
+        ch: course.ch,
+        finalScore: metrics.projectedTotal,
+        finalLetter: metrics.grade.letter,
+        finalPoints: metrics.grade.points,
+        term: termLabel,
+        savedCourseData: course,
+      };
 
-      const planEntry = nextPlan.find((p) => p.code.toUpperCase() === codeUpper);
-      const nextArchive: CompletedArchiveItem[] = [
-        {
-          code: course.code,
-          nameAr: course.nameAr,
-          nameEn: course.nameEn || course.nameAr,
-          ch: course.ch,
-          finalScore: m.projectedTotal,
-          finalLetter: m.grade.letter,
-          finalPoints: m.grade.points,
-          term: planEntry?.term || defaultTerm,
-          savedCourseData: structuredClone(course),
-        },
-        ...prev.completedArchive.filter((a) => a.code.toUpperCase() !== codeUpper),
+      const nextArchive = [
+        archiveItem,
+        ...prev.completedArchive.filter(
+          (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
+        ),
       ];
 
       return {
         ...prev,
-        plan: recalculateGatewayUnlocks(nextPlan),
+        activeCourses: nextActive,
+        selectedSimCode: nextActive[0]?.code || '',
+        plan: nextPlan,
         completedArchive: nextArchive,
-        activeCourses: prev.activeCourses.filter((c) => c.code !== code),
       };
     });
 
-    showToast(
-      isAr
-        ? `تم اعتماد ${code} بتقدير (${m.grade.letter}) وترحيله إلى المواد المكتملة`
-        : `Approved ${code} (${m.grade.letter}) and transferred to Completed Archive`,
-      'success'
-    );
+    showToast(`${course.code} → ${metrics.grade.letter} (${metrics.projectedTotal}%)`);
   };
 
-  const handleSaveEditedCompleted = (code: string, score: number, term: string) => {
-    const g = getGradeInfo(score, state.config.scale);
-    const codeUpper = code.toUpperCase();
+  const handleEditCompletedSave = (code: string, score: number, term: string) => {
+    const grade = getGradeInfo(score, state.config.scale);
     setState((prev) => ({
       ...prev,
-      completedArchive: prev.completedArchive.map((a) =>
-        a.code.toUpperCase() === codeUpper
-          ? { ...a, finalScore: score, finalLetter: g.letter, finalPoints: g.points, term }
-          : a
-      ),
       plan: prev.plan.map((p) =>
-        p.code.toUpperCase() === codeUpper
+        normalizeCodeKey(p.code) === normalizeCodeKey(code)
           ? {
               ...p,
-              status: 'completed',
               finalScore: score,
-              finalLetter: g.letter,
-              finalPoints: g.points,
+              finalLetter: grade.letter,
+              finalPoints: grade.points,
               term,
             }
           : p
       ),
+      completedArchive: prev.completedArchive.map((a) =>
+        normalizeCodeKey(a.code) === normalizeCodeKey(code)
+          ? {
+              ...a,
+              finalScore: score,
+              finalLetter: grade.letter,
+              finalPoints: grade.points,
+              term,
+            }
+          : a
+      ),
     }));
-    showToast(
-      isAr
-        ? `تم تحديث درجة ${code} إلى ${score}% (${g.letter})`
-        : `Updated ${code} to ${score}% (${g.letter})`,
-      'success'
-    );
   };
 
-  const handleUndoCompleted = (code: string, restoreToActive: boolean) => {
-    const codeUpper = code.toUpperCase();
-    setState((prev) => {
-      const archItem = prev.completedArchive.find((a) => a.code.toUpperCase() === codeUpper);
-      const planItem = prev.plan.find((p) => p.code.toUpperCase() === codeUpper);
-      const nextArchive = prev.completedArchive.filter((a) => a.code.toUpperCase() !== codeUpper);
-
-      let nextActive = prev.activeCourses;
-      if (restoreToActive && !prev.activeCourses.some((ac) => ac.code.toUpperCase() === codeUpper)) {
-        if (archItem?.savedCourseData) {
-          nextActive = [...prev.activeCourses, archItem.savedCourseData];
-        } else if (planItem || archItem) {
-          const src = planItem || archItem!;
-          nextActive = [
-            ...prev.activeCourses,
-            {
-              code: src.code,
-              nameAr: src.nameAr,
-              nameEn: src.nameEn || src.nameAr,
-              ch: src.ch || 3,
-              attendance: 100,
-              pendingExcuse: false,
-              excuseNoteAr: 'يوجد عذر غياب قيد المراجعة',
-              excuseNoteEn: 'Attendance excuse pending review',
-              items: createAssessmentPreset('standard'),
-            },
-          ];
-        }
-      }
-
-      const nextPlan = recalculateGatewayUnlocks(
-        prev.plan.map((p) => {
-          if (p.code.toUpperCase() !== codeUpper) return p;
-          const cleaned = { ...p };
-          delete cleaned.finalScore;
-          delete cleaned.finalLetter;
-          delete cleaned.finalPoints;
-          cleaned.status = restoreToActive ? 'current' : 'remaining';
-          return cleaned;
-        })
-      );
-
-      return {
-        ...prev,
-        plan: nextPlan,
-        completedArchive: nextArchive,
-        activeCourses: nextActive,
-        selectedSimCode: restoreToActive ? code : prev.selectedSimCode,
-      };
-    });
-
-    showToast(
-      isAr ? `تم التراجع عن إكمال ${code} وإعادة حساب الخطة` : `Reverted completion for ${code}`,
-      'info'
+  const handleUndoCompleted = (code: string) => {
+    const arch = state.completedArchive.find(
+      (a) => normalizeCodeKey(a.code) === normalizeCodeKey(code)
     );
+    if (!arch) return;
+    const restored: ActiveCourse = arch.savedCourseData || {
+      code: arch.code,
+      name: arch.name,
+      ch: arch.ch || 3,
+      attendance: 100,
+      pendingExcuse: false,
+      excuseNote: '',
+      items: createAssessmentPreset('standard', state.lang),
+    };
+
+    setState((prev) => ({
+      ...prev,
+      activeCourses: [
+        ...prev.activeCourses.filter((c) => normalizeCodeKey(c.code) !== normalizeCodeKey(code)),
+        restored,
+      ],
+      selectedSimCode: restored.code,
+      completedArchive: prev.completedArchive.filter(
+        (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
+      ),
+      plan: prev.plan.map((p) =>
+        normalizeCodeKey(p.code) === normalizeCodeKey(code)
+          ? {
+              ...p,
+              status: 'current',
+              finalScore: null,
+              finalLetter: '',
+              finalPoints: null,
+            }
+          : p
+      ),
+    }));
   };
 
-  const handleChangePlanStatus = (code: string, newStatus: CourseStatus) => {
-    const codeUpper = code.toUpperCase();
-    setState((prev) => {
-      const nextPlan = recalculateGatewayUnlocks(
-        prev.plan.map((p) => {
-          if (p.code.toUpperCase() !== codeUpper) return p;
-          const updated: PlanCourse = { ...p, status: newStatus };
-          if (newStatus !== 'completed') {
-            delete updated.finalScore;
-            delete updated.finalLetter;
-            delete updated.finalPoints;
-          }
-          return updated;
-        })
-      );
-      return {
-        ...prev,
-        plan: nextPlan,
-        completedArchive: syncArchiveWithPlan(nextPlan, prev.completedArchive),
-      };
-    });
-    showToast(
-      newStatus === 'completed'
-        ? isAr
-          ? `تم إكمال ${code} وفتح المقررات المعتمدة عليه`
-          : `Completed ${code} and unlocked prerequisites`
-        : isAr
-          ? `تم تحديث حالة ${code}`
-          : `Updated status for ${code}`,
-      newStatus === 'completed' ? 'success' : 'info'
-    );
-  };
-
-  const handleSavePlanCourse = (originalCode: string | null, course: PlanCourse) => {
+  const handleSavePlanCourse = (course: PlanCourse, originalCode?: string) => {
     setState((prev) => {
       let nextPlan: PlanCourse[];
       if (originalCode) {
         nextPlan = prev.plan.map((p) =>
-          p.code.toUpperCase() === originalCode.toUpperCase() ? course : p
+          normalizeCodeKey(p.code) === normalizeCodeKey(originalCode) ? course : p
         );
       } else {
-        nextPlan = [...prev.plan, course];
+        const exists = prev.plan.some(
+          (p) => normalizeCodeKey(p.code) === normalizeCodeKey(course.code)
+        );
+        nextPlan = exists
+          ? prev.plan.map((p) =>
+              normalizeCodeKey(p.code) === normalizeCodeKey(course.code) ? course : p
+            )
+          : [...prev.plan, course];
       }
-      const recalculated = recalculateGatewayUnlocks(nextPlan);
       return {
         ...prev,
-        plan: recalculated,
-        completedArchive: syncArchiveWithPlan(recalculated, prev.completedArchive),
+        plan: recalculateGatewayUnlocks(nextPlan),
       };
     });
-    showToast(
-      isAr ? `تم حفظ ${course.code} في الخطة الدراسية` : `Saved ${course.code} to plan`,
-      'success'
-    );
   };
 
   const handleDeletePlanCourse = (code: string) => {
-    const codeUpper = code.toUpperCase();
+    setConfirmDialog({
+      title: dict.deleteLabel,
+      message:
+        state.lang === 'ar'
+          ? `هل تريد حذف المقرر ${code} من خطة التخصص؟`
+          : state.lang === 'fr'
+            ? `Supprimer le cours ${code} du plan d’études ?`
+            : `Delete course ${code} from your degree plan?`,
+      confirmLabel: dict.deleteLabel,
+      destructive: true,
+      onConfirm: () => {
+        setState((prev) => {
+          const nextPlan = recalculateGatewayUnlocks(
+            prev.plan.filter((p) => normalizeCodeKey(p.code) !== normalizeCodeKey(code))
+          );
+          const nextActive = prev.activeCourses.filter(
+            (c) => normalizeCodeKey(c.code) !== normalizeCodeKey(code)
+          );
+          const nextArchive = prev.completedArchive.filter(
+            (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
+          );
+          return {
+            ...prev,
+            plan: nextPlan,
+            activeCourses: nextActive,
+            completedArchive: nextArchive,
+          };
+        });
+      },
+    });
+  };
+
+  const handleChangePlanStatus = (code: string, status: CourseStatus) => {
     setState((prev) => {
-      const nextPlan = recalculateGatewayUnlocks(
-        prev.plan.filter((p) => p.code.toUpperCase() !== codeUpper)
+      const target = prev.plan.find((p) => normalizeCodeKey(p.code) === normalizeCodeKey(code));
+      if (!target) return prev;
+
+      const nextPlan = prev.plan.map((p) =>
+        normalizeCodeKey(p.code) === normalizeCodeKey(code) ? { ...p, status } : p
       );
+
+      let nextActive = prev.activeCourses;
+      if (
+        status === 'current' &&
+        !prev.activeCourses.some((ac) => normalizeCodeKey(ac.code) === normalizeCodeKey(code))
+      ) {
+        nextActive = [
+          ...prev.activeCourses,
+          {
+            code: target.code,
+            name: target.name,
+            ch: target.ch || 3,
+            attendance: 100,
+            pendingExcuse: false,
+            excuseNote: '',
+            items: createAssessmentPreset('standard', prev.lang),
+          },
+        ];
+      } else if (status !== 'current') {
+        nextActive = prev.activeCourses.filter(
+          (ac) => normalizeCodeKey(ac.code) !== normalizeCodeKey(code)
+        );
+      }
+
+      const nextArchive = syncArchiveWithPlan(nextPlan, prev.completedArchive);
       return {
         ...prev,
         plan: nextPlan,
-        completedArchive: prev.completedArchive.filter((a) => a.code.toUpperCase() !== codeUpper),
+        activeCourses: nextActive,
+        completedArchive: nextArchive,
       };
     });
-    showToast(
-      isAr ? `تم حذف ${code} من الخطة الدراسية` : `Removed ${code} from plan`,
-      'info'
-    );
   };
 
   const handleBulkImport = (courses: PlanCourse[]) => {
-    if (courses.length === 0) {
-      showToast(isAr ? 'لم يتم العثور على مقررات جديدة للاستيراد' : 'No new courses found', 'info');
-      return;
-    }
-    setState((prev) => ({
-      ...prev,
-      plan: recalculateGatewayUnlocks([...prev.plan, ...courses]),
-    }));
-    showToast(
-      isAr ? `تم استيراد ${courses.length} مقرر بنجاح` : `Imported ${courses.length} courses`,
-      'success'
-    );
+    setState((prev) => {
+      const existingKeys = new Set(prev.plan.map((p) => normalizeCodeKey(p.code)));
+      const merged = [...prev.plan];
+      for (const c of courses) {
+        if (!existingKeys.has(normalizeCodeKey(c.code))) {
+          merged.push(c);
+          existingKeys.add(normalizeCodeKey(c.code));
+        }
+      }
+      return { ...prev, plan: recalculateGatewayUnlocks(merged) };
+    });
+    showToast(`+${courses.length} ${dict.coursesWord}`);
   };
 
-  const handleSaveCurriculum = (info: {
-    university: string;
-    college: string;
-    major: string;
-    fileName: string;
-    courses: PlanCourse[];
-  }) => {
-    const profileId = `curr_${Date.now()}`;
-    const totalCh = info.courses.reduce((s, c) => s + (Number(c.ch) || 0), 0);
-
+  const handleActivateCurriculum = (profile: CurriculumProfile) => {
     setState((prev) => {
-      const newProfile = {
-        id: profileId,
-        university: info.university,
-        universityEn: info.university,
-        college: info.college,
-        major: info.major,
-        majorEn: info.major,
-        sourceFile: info.fileName,
-        importedAt: new Date().toISOString(),
-        courses: info.courses,
-      };
-      const updatedProfiles = rebuildSharedCourseLinks([...prev.curriculumProfiles, newProfile]);
-      const nextPlan = recalculateGatewayUnlocks(info.courses);
-      const linkedProgram = {
-        id: `prog_${Date.now()}`,
-        name: info.major,
-        type: isAr ? 'برنامج مستورد' : 'Imported Program',
-        requiredCredits: totalCh || 120,
-        curriculumProfileId: profileId,
-        courseCodes: info.courses.map((c) => c.code.toUpperCase()),
-        matchedCodes: info.courses
-          .map((c) => c.code.toUpperCase())
-          .filter((code) => prev.academicRecord.some((r) => r.code === code)),
-        matchedCredits: 0,
-        createdAt: new Date().toISOString(),
-      };
+      const cloned = recalculateGatewayUnlocks(
+        profile.courses.map((c) => ({ ...c, status: 'remaining' as CourseStatus, term: '' }))
+      );
+      const totalCh = cloned.reduce((s, c) => s + (Number(c.ch) || 3), 0) || prev.config.totalCh;
       return {
         ...prev,
-        curriculumProfiles: updatedProfiles,
-        activeCurriculumId: profileId,
-        programs: [...prev.programs, linkedProgram],
-        activeProgramId: linkedProgram.id,
-        plan: nextPlan,
+        activeCurriculumId: profile.id,
+        config: {
+          ...prev.config,
+          universityName: profile.isTemplate ? prev.config.universityName : profile.university,
+          majorName: profile.isTemplate ? profile.major : profile.major,
+          totalCh,
+        },
+        plan: cloned,
         activeCourses: [],
         completedArchive: [],
         selectedSimCode: '',
-        config: {
-          ...prev.config,
-          uniNameAr: info.university,
-          uniNameEn: info.university,
-          majorNameAr: info.major,
-          majorNameEn: info.major,
-          totalCh: totalCh || prev.config.totalCh,
-        },
       };
     });
-    showToast(
-      isAr ? `تم تفعيل خطة ${info.major} (${info.courses.length} مقرر)` : `Activated ${info.major}`,
-      'success'
-    );
-  };
-
-  const handleActivateProfile = (id: string) => {
-    const profile =
-      state.curriculumProfiles.find((p) => p.id === id) ||
-      (id === BUILTIN_LUSAIL_PROFILE.id ? BUILTIN_LUSAIL_PROFILE : null);
-    if (!profile) return;
-
-    const nextPlan = recalculateGatewayUnlocks(structuredClone(profile.courses));
-    const totalCh = nextPlan.reduce((sum, c) => sum + (Number(c.ch) || 0), 0);
-
-    setState((prev) => ({
-      ...prev,
-      activeCurriculumId: profile.id,
-      plan: nextPlan,
-      activeCourses:
-        profile.id === BUILTIN_LUSAIL_PROFILE.id ? structuredClone(DEFAULT_ACTIVE_COURSES) : [],
-      completedArchive: [],
-      selectedSimCode: profile.id === BUILTIN_LUSAIL_PROFILE.id ? 'UNIV 101' : '',
-      config: {
-        ...prev.config,
-        uniNameAr: profile.university,
-        uniNameEn: profile.universityEn || profile.university,
-        majorNameAr: profile.major,
-        majorNameEn: profile.majorEn || profile.major,
-        totalCh: totalCh || 120,
-      },
-    }));
-    showToast(
-      isAr ? `تم التبديل إلى خطة ${profile.major}` : `Switched to ${profile.majorEn || profile.major}`,
-      'success'
-    );
-  };
-
-  const handleLoadLusailPlan = () => {
-    setState((prev) => {
-      const hasBuiltIn = prev.curriculumProfiles.some((p) => p.id === BUILTIN_LUSAIL_PROFILE.id);
-      const profiles = hasBuiltIn
-        ? prev.curriculumProfiles
-        : [structuredClone(BUILTIN_LUSAIL_PROFILE), ...prev.curriculumProfiles];
-      return {
-        ...prev,
-        curriculumProfiles: profiles,
-        activeCurriculumId: BUILTIN_LUSAIL_PROFILE.id,
-        plan: recalculateGatewayUnlocks(structuredClone(LUSAIL_SCM_PLAN)),
-        activeCourses: structuredClone(DEFAULT_ACTIVE_COURSES),
-        completedArchive: [],
-        selectedSimCode: 'UNIV 101',
-        config: structuredClone(UNIVERSITY_PRESETS.lusail),
-      };
-    });
-    showToast(
-      isAr ? 'تم تحميل خطة جامعة لوسيل (سلاسل الإمداد 120 ساعة)' : 'Loaded Lusail SCM 120 CH Plan',
-      'success'
-    );
+    showToast(profile.major);
   };
 
   const handleStartBlankPlan = () => {
     setState((prev) => ({
       ...prev,
-      activeCurriculumId: null,
+      activeCurriculumId: 'blank',
       plan: [],
       activeCourses: [],
       completedArchive: [],
       selectedSimCode: '',
     }));
-    showToast(
-      isAr ? 'تم تجهيز خطة فارغة — أضف مقرراتك أو استورد ملف توصيف' : 'Blank custom plan ready',
-      'info'
-    );
+    showToast(dict.startBlankPlan, 'info');
   };
 
-  const handleAddAcademicRecord = (entry: {
-    code: string;
-    name: string;
-    credits: number;
-    grade: string;
-    term: string;
-    sourceProgram: string;
-  }) => {
-    setState((prev) => {
-      const nextRecord = [
-        ...prev.academicRecord,
-        {
-          id: `rec_${Date.now()}`,
-          ...entry,
-          status: 'completed' as const,
-          source: 'manual' as const,
-          completedAt: new Date().toISOString(),
-        },
-      ];
-      const byCode = new Map(nextRecord.map((r) => [r.code, r]));
-      const nextPrograms = prev.programs.map((p) => {
-        const codes = Array.isArray(p.courseCodes) ? p.courseCodes : [];
-        const matched = codes.filter((c) => byCode.has(c));
-        const matchedCredits = matched.reduce(
-          (sum, c) => sum + (Number(byCode.get(c)?.credits) || 0),
-          0
-        );
-        return { ...p, matchedCodes: matched, matchedCredits };
-      });
-      return { ...prev, academicRecord: nextRecord, programs: nextPrograms };
-    });
-    showToast(isAr ? 'تمت إضافة المادة للسجل الأكاديمي' : 'Added to academic record', 'success');
+  const handleSaveUploadedProfile = (profile: CurriculumProfile) => {
+    setState((prev) => ({
+      ...prev,
+      curriculumProfiles: [profile, ...prev.curriculumProfiles],
+    }));
+    handleActivateCurriculum(profile);
   };
 
-  const handleAddProgram = (entry: { name: string; type: string; requiredCredits: number }) => {
-    setState((prev) => {
-      const planCodes = prev.plan.map((c) => c.code.toUpperCase());
-      const recMap = new Map(prev.academicRecord.map((r) => [r.code, r]));
-      const matched = planCodes.filter((c) => recMap.has(c));
-      const matchedCredits = matched.reduce(
-        (sum, c) => sum + (Number(recMap.get(c)?.credits) || 0),
-        0
-      );
-      const newProg = {
-        id: `prog_${Date.now()}`,
-        ...entry,
-        courseCodes: planCodes,
-        matchedCodes: matched,
-        matchedCredits,
-        createdAt: new Date().toISOString(),
-      };
-      return {
-        ...prev,
-        programs: [...prev.programs, newProg],
-        activeProgramId: newProg.id,
-      };
-    });
-    showToast(isAr ? 'تمت إضافة البرنامج الجديد' : 'Program added', 'success');
-  };
-
-  const handleApplyProgramMatches = (programId: string) => {
-    const program = state.programs.find((p) => p.id === programId);
-    if (!program || program.matchedCodes.length === 0) return;
-
-    setConfirmDialog({
-      title: isAr ? 'اعتماد المواد المطابقة' : 'Apply Matched Transfer Credits',
-      message: isAr
-        ? `تمت مطابقة ${program.matchedCodes.length} مادة من سجلك الأكاديمي مع خطة ${program.name}. هل ترغب في احتسابها كمكتملة؟`
-        : `${program.matchedCodes.length} courses from your record match ${program.name}. Mark them as completed?`,
-      confirmLabel: isAr ? 'اعتماد واحتساب' : 'Apply Credits',
-      onConfirm: () => {
-        setState((prev) => {
-          const recMap = new Map(prev.academicRecord.map((r) => [r.code, r]));
-          const matchedSet = new Set(program.matchedCodes);
-          const nextPlan = recalculateGatewayUnlocks(
-            prev.plan.map((c) => {
-              const codeUpper = c.code.toUpperCase();
-              const rec = recMap.get(codeUpper);
-              if (rec && matchedSet.has(codeUpper)) {
-                return {
-                  ...c,
-                  status: 'completed' as const,
-                  completionSource: 'academicRecord',
-                  finalLetter: rec.grade || (isAr ? 'محول' : 'Transfer'),
-                  finalScore: null,
-                };
-              }
-              return c;
-            })
-          );
-          return {
-            ...prev,
-            plan: nextPlan,
-            completedArchive: syncArchiveWithPlan(nextPlan, prev.completedArchive),
-          };
-        });
-        showToast(
-          isAr ? 'تم اعتماد المواد السابقة داخل خطتك' : 'Applied transfer credits to plan',
-          'success'
-        );
-      },
-    });
-  };
-
-  const handleShareTemplate = async () => {
+  const handleSharePlan = async () => {
+    if (state.plan.length === 0) return;
     const encoded = encodeTemplatePayload(state.config, state.plan);
     const url = `${window.location.origin}${window.location.pathname}#template=${encoded}`;
     try {
       await navigator.clipboard.writeText(url);
       showToast(
-        isAr
-          ? 'تم نسخ رابط خطة التخصص (بدون درجاتك الشخصية) للمشاركة!'
-          : 'Copied clean template link (without personal grades)!',
-        'success'
+        state.lang === 'ar'
+          ? 'تم نسخ رابط مشاركة الخطة!'
+          : state.lang === 'fr'
+            ? 'Lien de partage copié !'
+            : 'Shareable plan link copied!'
       );
     } catch {
-      showToast(
-        isAr ? 'تعذر النسخ التلقائي — يرجى التحقق من صلاحيات الحافظة' : 'Could not access clipboard',
-        'error'
-      );
+      showToast(url, 'info');
     }
-  };
-
-  const handleExportJson = () => {
-    const now = new Date().toISOString();
-    const payload = {
-      ...state,
-      lastBackupAt: now,
-      _backupMeta: { createdAt: now, appVersion: '5.0', type: 'full-state' },
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `University_Tracker_Backup_${now.slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setState((prev) => ({ ...prev, lastBackupAt: now }));
-    showToast(isAr ? 'تم تحميل ملف النسخة الاحتياطية بنجاح' : 'Backup file downloaded', 'success');
-  };
-
-  const handleImportJson = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed = JSON.parse(String(ev.target?.result || ''));
-        const validStatuses = new Set(['remaining', 'current', 'completed', 'withdrawn', 'retake']);
-        const valid =
-          parsed &&
-          Array.isArray(parsed.plan) &&
-          parsed.plan.length <= 500 &&
-          parsed.plan.every(
-            (p: PlanCourse) =>
-              p &&
-              typeof p.code === 'string' &&
-              p.code.length <= 40 &&
-              typeof p.nameAr === 'string' &&
-              p.nameAr.length <= 200 &&
-              Number.isFinite(Number(p.ch)) &&
-              Number(p.ch) >= 1 &&
-              Number(p.ch) <= 30 &&
-              validStatuses.has(p.status || 'remaining')
-          );
-
-        if (!valid) {
-          showToast(
-            isAr ? 'ملف النسخة الاحتياطية غير صالح أو تالف' : 'Invalid backup file format',
-            'error'
-          );
-          return;
-        }
-
-        // Save safety snapshot before overwriting
-        try {
-          localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(state));
-        } catch {
-          // Ignore quota error
-        }
-
-        const base = createInitialState();
-        const nextPlan = recalculateGatewayUnlocks(parsed.plan);
-        const restored: AppState = {
-          ...base,
-          ...parsed,
-          version: '5.0',
-          theme: parsed.theme === 'light' ? 'light' : 'dark',
-          lang: parsed.lang === 'en' ? 'en' : 'ar',
-          config: { ...base.config, ...(parsed.config || {}) },
-          plan: nextPlan,
-          completedArchive: syncArchiveWithPlan(
-            nextPlan,
-            Array.isArray(parsed.completedArchive) ? parsed.completedArchive : []
-          ),
-          activeCourses: Array.isArray(parsed.activeCourses) ? parsed.activeCourses : [],
-          curriculumProfiles:
-            Array.isArray(parsed.curriculumProfiles) && parsed.curriculumProfiles.length > 0
-              ? parsed.curriculumProfiles
-              : base.curriculumProfiles,
-          academicRecord: Array.isArray(parsed.academicRecord) ? parsed.academicRecord : [],
-          programs: Array.isArray(parsed.programs) ? parsed.programs : [],
-        };
-
-        setState(restored);
-        setBackupOpen(false);
-        showToast(
-          isAr ? 'تمت استعادة بياناتك بنجاح' : 'Backup restored successfully',
-          'success'
-        );
-      } catch {
-        showToast(isAr ? 'تعذر قراءة الملف — تأكد أنه بصيغة JSON' : 'Invalid JSON file', 'error');
-      }
-    };
-    reader.readAsText(file);
   };
 
   const handleExportCsv = () => {
@@ -933,171 +847,245 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Degree_Plan_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `degree-plan-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(isAr ? 'تم تصدير جدول الخطة (CSV)' : 'Degree plan exported as CSV', 'success');
   };
 
-  const handleRequestClearData = () => {
+  const handleExportJson = () => {
+    const now = new Date().toISOString();
+    const payload = { ...state, lastBackupAt: now };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `university-tracker-backup-${now.slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setState((prev) => ({ ...prev, lastBackupAt: now }));
+    showToast(dict.exportJson);
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(state));
+      setState(hydrateState(parsed));
+      setBackupOpen(false);
+      showToast(
+        state.lang === 'ar'
+          ? 'تمت استعادة النسخة الاحتياطية بنجاح'
+          : state.lang === 'fr'
+            ? 'Sauvegarde restaurée avec succès'
+            : 'Backup restored successfully'
+      );
+    } catch {
+      showToast(
+        state.lang === 'ar'
+          ? 'ملف النسخة الاحتياطية غير صالح'
+          : state.lang === 'fr'
+            ? 'Fichier de sauvegarde invalide'
+            : 'Invalid backup JSON file',
+        'error'
+      );
+    }
+  };
+
+  const handleClearData = () => {
     setConfirmDialog({
-      title: isAr ? 'مسح البيانات المحلية' : 'Clear Local Data',
-      message: isAr
-        ? 'سيتم مسح جميع تعديلاتك ودرجاتك من هذا الجهاز وإعادة ضبط التطبيق إلى الإعدادات الافتراضية. هل أنت متأكد؟'
-        : 'This will remove your saved grades, attendance, and customizations on this device and reset to defaults. Continue?',
-      confirmLabel: isAr ? 'مسح وإعادة ضبط' : 'Clear & Reset',
+      title: dict.clearLocalData,
+      message:
+        state.lang === 'ar'
+          ? 'سيتم مسح جميع البيانات المحلية والبدء من جديد. هل أنت متأكد؟'
+          : state.lang === 'fr'
+            ? 'Toutes les données locales seront effacées. Continuer ?'
+            : 'This will clear all local data and reset your workspace. Continue?',
+      confirmLabel: dict.clearLocalData,
       destructive: true,
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(LEGACY_STORAGE_KEY);
-        const fresh = createInitialState();
-        fresh.plan = recalculateGatewayUnlocks(fresh.plan);
-        setState(fresh);
-        showToast(isAr ? 'تمت إعادة الضبط بنجاح' : 'Local data reset', 'success');
+        setState(createInitialState());
+        showToast(dict.clearLocalData, 'info');
       },
     });
   };
 
-  const pageTitleMap: Record<NavTab, { title: string; subtitle: string }> = {
-    dashboard: { title: dict.navDashboard, subtitle: dict.dashboardSub },
-    simulator: { title: dict.navSimulator, subtitle: dict.simulatorSub },
-    plan: { title: dict.navPlan, subtitle: dict.planSub },
-    planner: { title: dict.navPlanner, subtitle: dict.plannerSub },
+  const pageMeta: Record<NavTab, { title: string; sub: string }> = {
+    dashboard: { title: dict.navDashboard, sub: dict.dashboardSub },
+    simulator: { title: dict.navSimulator, sub: dict.simulatorSub },
+    plan: { title: dict.navPlan, sub: dict.planSub },
+    planner: { title: dict.navPlanner, sub: dict.plannerSub },
   };
 
-  const currentHeading = pageTitleMap[state.activeTab];
+  const drawerCourse =
+    drawerCode
+      ? state.activeCourses.find((c) => normalizeCodeKey(c.code) === normalizeCodeKey(drawerCode)) ||
+        null
+      : null;
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0">
-      {/* Toast Notifications */}
-      <div
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 pointer-events-none w-[92%] max-w-md"
-        aria-live="polite"
-      >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2.5 border ${
-              t.type === 'success'
-                ? 'bg-emerald-600 text-white border-emerald-500'
-                : t.type === 'error'
-                  ? 'bg-rose-600 text-white border-rose-500'
-                  : 'bg-slate-900 dark:bg-[#181D29] text-white border-white/10'
-            }`}
-          >
-            {t.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : t.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            ) : (
-              <Info className="w-4 h-4 shrink-0" />
-            )}
-            <span>{t.message}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Navigation Sidebar & Mobile Bottom Bar */}
+    <div className="min-h-screen bg-[#F5F5F7] dark:bg-black text-[#1D1D1F] dark:text-[#F5F5F7]">
+      {/* Sidebar & Mobile Bottom Nav */}
       <Sidebar
         activeTab={state.activeTab}
         lang={state.lang}
         theme={state.theme}
         config={state.config}
         dict={dict}
+        user={user}
+        syncing={syncing}
         onSelectTab={(tab) => setState((prev) => ({ ...prev, activeTab: tab }))}
-        onToggleLanguage={() =>
-          setState((prev) => ({ ...prev, lang: prev.lang === 'ar' ? 'en' : 'ar' }))
-        }
+        onChangeLanguage={(lang) => setState((prev) => ({ ...prev, lang }))}
         onToggleTheme={() =>
           setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
         }
         onOpenCurriculum={() => setCurriculumOpen(true)}
-        onOpenAcademicRecord={() => setAcademicRecordOpen(true)}
+        onOpenBackup={() => setBackupOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenAuth={() => setAuthOpen(true)}
       />
 
-      {/* Mobile Compact Header */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0B0E14]/95 backdrop-blur-md border-b border-slate-200 dark:border-white/[0.08] px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-4 h-4" />
+      {/* Main Content Shell */}
+      <div className="lg:ps-64 pb-24 lg:pb-12 min-h-screen flex flex-col">
+        {/* Mobile Top Utility Bar */}
+        <header className="lg:hidden sticky top-0 z-30 bg-white/85 dark:bg-[#161617]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-extrabold truncate">{dict.appName}</span>
           </div>
-          <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-            {dict.appName}
-          </span>
-        </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() =>
-              setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
-            }
-            aria-label="Toggle theme"
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 flex items-center justify-center"
-          >
-            {state.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setState((prev) => ({ ...prev, lang: prev.lang === 'ar' ? 'en' : 'ar' }))
-            }
-            className="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1"
-          >
-            <Languages className="w-3.5 h-3.5" />
-            <span>{dict.switchLang}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBackupOpen(true)}
-            aria-label={dict.backupExport}
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-amber-600 dark:text-amber-400 flex items-center justify-center"
-          >
-            <Database className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label={dict.settings}
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 flex items-center justify-center"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-1.5">
+            {/* Compact AR/EN/FR cycle */}
+            <div className="flex items-center p-0.5 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setState((prev) => ({ ...prev, lang: opt.code }))}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold ${
+                    state.lang === opt.code
+                      ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7]'
+                      : 'text-[#86868B]'
+                  }`}
+                >
+                  {opt.short}
+                </button>
+              ))}
+            </div>
 
-      {/* Main Workspace */}
-      <main className="flex-1 lg:ps-64 w-full">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
-          {/* Desktop Top Workspace Bar */}
-          <div className="hidden lg:flex items-center justify-between gap-6">
-            <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {currentHeading.title}
+            <button
+              type="button"
+              onClick={() =>
+                setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
+              }
+              className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]"
+              aria-label="Toggle theme"
+            >
+              {state.theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-[#FF9F0A]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#0071E3]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="p-2 rounded-lg bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF]"
+              aria-label={dict.account}
+            >
+              {user ? <UserCheck className="w-4 h-4" /> : <UserCircle2 className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]"
+              aria-label={dict.settings}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Unverified Email Banner */}
+        {user && !user.emailVerified && (
+          <div className="bg-[#FF9F0A]/12 border-b border-[#FF9F0A]/25 px-4 sm:px-8 py-2.5">
+            <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <Mail className="w-4 h-4 text-[#B25000] dark:text-[#FF9F0A] shrink-0" />
+                <span>{dict.verifyEmailBanner}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await resendVerificationEmail(user);
+                    showToast(dict.resendVerification, 'info');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.12] font-bold"
+                >
+                  {dict.resendVerification}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await reload(user);
+                    if (auth.currentUser?.emailVerified) {
+                      setUser({ ...auth.currentUser } as User);
+                      const remote = await loadUserWorkspace(auth.currentUser);
+                      if (remote) {
+                        skipNextCloudSave.current = true;
+                        setState((prev) => hydrateState({ ...prev, ...remote }));
+                      }
+                      setCloudLoaded(true);
+                      showToast(dict.cloudSynced);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0071E3] text-white font-bold"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>{dict.refreshStatus}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Workspace Container */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+          {/* Contextual Page Header */}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {pageMeta[state.activeTab].title}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {currentHeading.subtitle}
+              <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#86868B] mt-1">
+                {pageMeta[state.activeTab].sub}
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleShareTemplate}
-                className="px-4 py-2 rounded-xl bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] hover:border-sky-500/50 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <Share2 className="w-3.5 h-3.5 text-sky-500" />
-                <span>{dict.sharePlan}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBackupOpen(true)}
-                className="px-4 py-2 rounded-xl bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] hover:border-amber-500/50 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <Database className="w-3.5 h-3.5 text-amber-500" />
-                <span>{dict.backupExport}</span>
-              </button>
-            </div>
+
+            {/* Subtle Desktop Account/Sync Button */}
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0071E3]/40 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              {user?.emailVerified ? (
+                <>
+                  <Cloud className="w-3.5 h-3.5 text-[#248A3D] dark:text-[#30D158]" />
+                  <span>{syncing ? dict.syncingNow : user.displayName || user.email}</span>
+                </>
+              ) : (
+                <>
+                  <UserCircle2 className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
+                  <span>{user ? user.email : dict.signIn}</span>
+                </>
+              )}
+            </button>
           </div>
 
           {/* Active View */}
@@ -1106,17 +1094,20 @@ export default function App() {
               state={state}
               stats={stats}
               dict={dict}
-              onOpenAddCourse={() => setAddCourseOpen(true)}
-              onOpenDrawer={(code) => setDrawerCode(code)}
-              onSwitchToSimulator={() =>
-                setState((prev) => ({ ...prev, activeTab: 'simulator' }))
-              }
-              onSwitchToAvailablePlan={() =>
+              onUpdatePrevCh={(val) => setState((prev) => ({ ...prev, prevCh: val }))}
+              onUpdatePrevGpa={(val) => setState((prev) => ({ ...prev, prevGpa: val }))}
+              onOpenCourseDrawer={(code) => setDrawerCode(code)}
+              onOpenAddActiveCourse={() => setAddActiveOpen(true)}
+              onOpenSimulator={() => setState((prev) => ({ ...prev, activeTab: 'simulator' }))}
+              onOpenPlanAvailable={() =>
                 setState((prev) => ({ ...prev, activeTab: 'plan', planFilter: 'available' }))
               }
-              onUpdatePrevStats={updatePrevStats}
-              onSetAttendance={setCourseAttendance}
-              onToggleExcuse={toggleCourseExcuse}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenCurriculum={() => setCurriculumOpen(true)}
+              onRegisterPlanCourse={handleRegisterPlanCourse}
+              onUpdateAttendance={handleUpdateAttendance}
+              onToggleExcuse={handleToggleExcuse}
+              onUpdateExcuseNote={handleUpdateExcuseNote}
             />
           )}
 
@@ -1124,19 +1115,15 @@ export default function App() {
             <SimulatorView
               state={state}
               dict={dict}
-              onSelectCourse={(code) =>
-                setState((prev) => ({ ...prev, selectedSimCode: code }))
-              }
-              onOpenAddCourse={() => setAddCourseOpen(true)}
-              onUpdateItemScore={handleUpdateItemScore}
-              onToggleItemGraded={handleToggleItemGraded}
-              onAddAssessmentItem={handleAddAssessmentItem}
-              onDeleteAssessmentItem={handleDeleteAssessmentItem}
-              onDeleteActiveCourse={handleDeleteActiveCourse}
-              onSetAttendance={setCourseAttendance}
-              onToggleExcuse={toggleCourseExcuse}
+              onSelectCourse={(code) => setState((prev) => ({ ...prev, selectedSimCode: code }))}
+              onOpenAddCourse={() => setAddActiveOpen(true)}
+              onRemoveActiveCourse={handleRemoveActiveCourse}
+              onUpdateItem={handleUpdateItem}
+              onAddItem={handleAddItem}
+              onDeleteItem={handleDeleteItem}
+              onUpdateAttendance={handleUpdateAttendance}
               onApproveCourse={handleApproveCourse}
-              onOpenEditCompleted={(item) => setEditingCompleted(item)}
+              onEditCompleted={(item) => setEditingCompleted(item)}
               onUndoCompleted={handleUndoCompleted}
             />
           )}
@@ -1145,14 +1132,22 @@ export default function App() {
             <DegreePlanView
               state={state}
               dict={dict}
-              onSetFilter={(planFilter) => setState((prev) => ({ ...prev, planFilter }))}
-              onSetViewMode={(planViewMode) => setState((prev) => ({ ...prev, planViewMode }))}
-              onChangeStatus={handleChangePlanStatus}
-              onUndoCompleted={(code) => handleUndoCompleted(code, false)}
-              onOpenAddPlanCourse={() => setPlanCourseModal({ open: true, editing: null })}
-              onOpenEditPlanCourse={(course) => setPlanCourseModal({ open: true, editing: course })}
-              onDeletePlanCourse={handleDeletePlanCourse}
+              onChangeFilter={(planFilter) => setState((prev) => ({ ...prev, planFilter }))}
+              onChangeViewMode={(planViewMode) => setState((prev) => ({ ...prev, planViewMode }))}
+              onOpenNewCourse={() => {
+                setEditingPlanCourse(null);
+                setPlanCourseModalOpen(true);
+              }}
               onOpenBulkImport={() => setBulkImportOpen(true)}
+              onOpenCurriculum={() => setCurriculumOpen(true)}
+              onSharePlan={() => void handleSharePlan()}
+              onExportCsv={handleExportCsv}
+              onEditCourse={(course) => {
+                setEditingPlanCourse(course);
+                setPlanCourseModalOpen(true);
+              }}
+              onDeleteCourse={handleDeletePlanCourse}
+              onChangeCourseStatus={handleChangePlanStatus}
             />
           )}
 
@@ -1160,112 +1155,147 @@ export default function App() {
             <SemesterPlannerView
               state={state}
               dict={dict}
-              onUpdatePlannerConfig={(patch) => setState((prev) => ({ ...prev, ...patch }))}
+              onChangeStartTerm={(plannerStartTerm) =>
+                setState((prev) => ({ ...prev, plannerStartTerm }))
+              }
+              onChangeRegCh={(plannerRegCh) => setState((prev) => ({ ...prev, plannerRegCh }))}
+              onChangeSumCh={(plannerSumCh) => setState((prev) => ({ ...prev, plannerSumCh }))}
             />
           )}
-        </div>
-      </main>
+        </main>
+      </div>
 
-      {/* Slide-Over Quick Course Simulator Drawer */}
+      {/* Quick Course Drawer */}
       <CourseDrawer
-        course={activeDrawerCourse}
+        course={drawerCourse}
         state={state}
         dict={dict}
         onClose={() => setDrawerCode(null)}
-        onOpenFullSimulator={(code) =>
-          setState((prev) => ({ ...prev, activeTab: 'simulator', selectedSimCode: code }))
-        }
-        onUpdateItemScore={handleUpdateItemScore}
-        onToggleItemGraded={handleToggleItemGraded}
-        onSetAttendance={setCourseAttendance}
-        onToggleExcuse={toggleCourseExcuse}
+        onUpdateItem={handleUpdateItem}
+        onUpdateAttendance={handleUpdateAttendance}
         onApproveCourse={handleApproveCourse}
       />
 
       {/* Modals */}
       <AddActiveCourseModal
-        open={addCourseOpen}
+        open={addActiveOpen}
         state={state}
         dict={dict}
-        onClose={() => setAddCourseOpen(false)}
-        onAdd={handleAddActiveCourse}
-        onToast={showToast}
+        onClose={() => setAddActiveOpen(false)}
+        onSave={handleAddActiveCourse}
+      />
+
+      <PlanCourseModal
+        key={editingPlanCourse ? `edit-${editingPlanCourse.code}` : planCourseModalOpen ? 'new-open' : 'new-closed'}
+        open={planCourseModalOpen}
+        editingCourse={editingPlanCourse}
+        dict={dict}
+        onClose={() => {
+          setPlanCourseModalOpen(false);
+          setEditingPlanCourse(null);
+        }}
+        onSave={handleSavePlanCourse}
       />
 
       <EditCompletedModal
         key={editingCompleted?.code || 'none'}
         item={editingCompleted}
-        state={state}
         dict={dict}
         onClose={() => setEditingCompleted(null)}
-        onSave={handleSaveEditedCompleted}
-      />
-
-      <PlanCourseModal
-        key={planCourseModal.editing?.code || (planCourseModal.open ? 'new' : 'closed')}
-        open={planCourseModal.open}
-        editingCourse={planCourseModal.editing}
-        state={state}
-        dict={dict}
-        onClose={() => setPlanCourseModal({ open: false, editing: null })}
-        onSave={handleSavePlanCourse}
-        onToast={showToast}
+        onSave={handleEditCompletedSave}
       />
 
       <BulkImportModal
         open={bulkImportOpen}
-        state={state}
         dict={dict}
         onClose={() => setBulkImportOpen(false)}
-        onImportCourses={handleBulkImport}
+        onImport={handleBulkImport}
       />
 
       <SettingsModal
-        key={settingsOpen ? 'open' : 'closed'}
+        key={settingsOpen ? 'settings-open' : 'settings-closed'}
         open={settingsOpen}
-        state={state}
+        config={state.config}
         dict={dict}
         onClose={() => setSettingsOpen(false)}
-        onSaveConfig={(config: UniversityConfig, privacyMode: boolean) => {
-          setState((prev) => ({ ...prev, config, privacyMode }));
-          showToast(isAr ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved', 'success');
+        onSave={(nextConfig) => {
+          setState((prev) => ({ ...prev, config: nextConfig }));
+          showToast(dict.saveChanges);
         }}
-        onToggleTheme={() =>
-          setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
-        }
-        onRequestClearData={handleRequestClearData}
-        onLoadLusailPlan={handleLoadLusailPlan}
-        onStartBlankPlan={handleStartBlankPlan}
-        onOpenCurriculum={() => setCurriculumOpen(true)}
-        onOpenAcademicRecord={() => setAcademicRecordOpen(true)}
       />
 
       <CurriculumModal
         open={curriculumOpen}
-        state={state}
+        profiles={state.curriculumProfiles}
+        activeId={state.activeCurriculumId}
+        dict={dict}
         onClose={() => setCurriculumOpen(false)}
-        onSaveCurriculum={handleSaveCurriculum}
-        onActivateProfile={handleActivateProfile}
-        onToast={showToast}
-      />
-
-      <AcademicRecordModal
-        open={academicRecordOpen}
-        state={state}
-        onClose={() => setAcademicRecordOpen(false)}
-        onAddRecord={handleAddAcademicRecord}
-        onAddProgram={handleAddProgram}
-        onApplyMatches={handleApplyProgramMatches}
-        onToast={showToast}
+        onActivateProfile={handleActivateCurriculum}
+        onStartBlank={handleStartBlankPlan}
+        onSaveUploadedProfile={handleSaveUploadedProfile}
+        onDeleteProfile={(id) =>
+          setState((prev) => ({
+            ...prev,
+            curriculumProfiles: prev.curriculumProfiles.filter((p) => p.id !== id),
+          }))
+        }
       />
 
       <BackupModal
         open={backupOpen}
-        state={state}
+        lastBackupAt={state.lastBackupAt}
+        dict={dict}
         onClose={() => setBackupOpen(false)}
         onExportJson={handleExportJson}
-        onImportJson={handleImportJson}
+        onImportJson={(f) => void handleImportJson(f)}
         onExportCsv={handleExportCsv}
+        onClearData={handleClearData}
+      />
+
+      <AuthModal
+        open={authOpen}
+        user={user}
+        lang={state.lang}
+        dict={dict}
+        syncing={syncing}
+        onClose={() => setAuthOpen(false)}
+        onEmailSignIn={async (email, pass) => {
+          await loginWithEmail(email, pass);
+          showToast(dict.signIn);
+        }}
+        onEmailSignUp={async (email, pass, name) => {
+          await registerWithEmail(email, pass, name);
+          showToast(dict.signUp);
+        }}
+        onGoogleSignIn={async () => {
+          await loginWithGoogle();
+          showToast(dict.cloudSynced);
+        }}
+        onResetPassword={async (email) => {
+          await resetEmailPassword(email);
+        }}
+        onResendVerification={async () => {
+          if (user) await resendVerificationEmail(user);
+        }}
+        onRefreshUser={async () => {
+          if (!user) return;
+          await reload(user);
+          if (auth.currentUser?.emailVerified) {
+            setUser({ ...auth.currentUser } as User);
+            const remote = await loadUserWorkspace(auth.currentUser);
+            if (remote) {
+              skipNextCloudSave.current = true;
+              setState((prev) => hydrateState({ ...prev, ...remote }));
+            }
+            setCloudLoaded(true);
+            showToast(dict.cloudSynced);
+          }
+        }}
+        onSignOut={async () => {
+          await logoutUser();
+          setCloudLoaded(false);
+          showToast(dict.signOut, 'info');
+        }}
       />
 
       <ConfirmDialog
@@ -1273,6 +1303,21 @@ export default function App() {
         cancelLabel={dict.cancel}
         onClose={() => setConfirmDialog(null)}
       />
+
+      {/* Apple-style Floating Toasts */}
+      <div className="fixed bottom-20 lg:bottom-6 end-4 sm:end-6 z-50 flex flex-col gap-2 pointer-events-none">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#1D1D1F]/95 dark:bg-[#2C2C2E]/95 text-white text-xs font-bold shadow-xl backdrop-blur-md border border-white/[0.1]"
+          >
+            {t.type === 'success' && <CheckCircle2 className="w-4 h-4 text-[#30D158] shrink-0" />}
+            {t.type === 'error' && <AlertCircle className="w-4 h-4 text-[#FF453A] shrink-0" />}
+            {t.type === 'info' && <Info className="w-4 h-4 text-[#2997FF] shrink-0" />}
+            <span>{t.message}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

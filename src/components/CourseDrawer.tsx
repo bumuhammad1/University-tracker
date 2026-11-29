@@ -1,19 +1,20 @@
 import { CheckCircle2, Minus, Plus, UserCheck, X } from 'lucide-react';
-import type { I18nDict } from '../data/i18n';
+import type { LocaleDict } from '../locales';
 import type { ActiveCourse, AppState } from '../types/academic';
 import { calcCourseMetrics } from '../utils/academicEngine';
-import { FinalTargetTable } from './SimulatorView';
+import { FreeNumberInput } from './FreeNumberInput';
 
 interface CourseDrawerProps {
   course: ActiveCourse | null;
   state: AppState;
-  dict: I18nDict;
+  dict: LocaleDict;
   onClose: () => void;
-  onOpenFullSimulator: (code: string) => void;
-  onUpdateItemScore: (code: string, idx: number, score: number) => void;
-  onToggleItemGraded: (code: string, idx: number) => void;
-  onSetAttendance: (code: string, value: number) => void;
-  onToggleExcuse: (code: string) => void;
+  onUpdateItem: (
+    code: string,
+    itemIndex: number,
+    patch: Partial<ActiveCourse['items'][number]>
+  ) => void;
+  onUpdateAttendance: (code: string, value: number) => void;
   onApproveCourse: (code: string) => void;
 }
 
@@ -22,229 +23,158 @@ export function CourseDrawer({
   state,
   dict,
   onClose,
-  onOpenFullSimulator,
-  onUpdateItemScore,
-  onToggleItemGraded,
-  onSetAttendance,
-  onToggleExcuse,
+  onUpdateItem,
+  onUpdateAttendance,
   onApproveCourse,
 }: CourseDrawerProps) {
   if (!course) return null;
 
-  const isAr = state.lang === 'ar';
-  const m = calcCourseMetrics(course, state.config.scale);
-  const minSafeAtt = 100 - (Number(state.config.absenceLimit) || 25);
-  const att = Number(course.attendance ?? 100);
-  const attSafe = att >= minSafeAtt;
-  const title = isAr ? course.nameAr : course.nameEn || course.nameAr;
+  const metrics = calcCourseMetrics(course, state.config.scale);
+  const absenceLimit = Number(state.config.absenceLimit) || 25;
+  const minSafeAtt = Math.max(0, 100 - absenceLimit);
+  const att = Math.min(100, Math.max(0, Number(course.attendance ?? 100)));
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <div
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-        aria-hidden="true"
-      />
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#10141C] border-s border-slate-200 dark:border-white/10 shadow-2xl flex flex-col z-10 h-full">
+        className="w-full max-w-md h-full bg-white dark:bg-[#161617] border-s border-black/[0.08] dark:border-white/[0.1] flex flex-col shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-extrabold text-amber-600 dark:text-amber-400 font-num">
-              {course.code} · {course.ch} {dict.chUnit}
-            </p>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5">
-              {title}
+            <span className="text-xs font-bold font-mono text-[#0071E3] dark:text-[#2997FF]">
+              {course.code} · {course.ch} {dict.chShort}
+            </span>
+            <h3 className="text-base font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+              {course.name}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close drawer"
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors"
+            className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.08] flex items-center justify-center text-[#6E6E73] dark:text-[#A1A1A6]"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Summary */}
-          <div className="grid grid-cols-3 gap-2 text-center py-3 rounded-xl bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/[0.07]">
-            <div>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                {isAr ? 'المرصود' : 'Graded'}
-              </span>
-              <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-num">
-                {m.guaranteedScore}/{m.guaranteedWeight}
-              </span>
-            </div>
-            <div className="border-x border-slate-200 dark:border-white/[0.07]">
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                {isAr ? 'المتوقع' : 'Projected'}
-              </span>
-              <span className="text-base font-extrabold text-slate-900 dark:text-white font-num">
-                {m.projectedTotal}%
-              </span>
-            </div>
-            <div>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                {isAr ? 'التقدير' : 'Grade'}
-              </span>
-              <span className={`text-base font-extrabold font-num ${m.grade.colorClass}`}>
-                {m.grade.letter} ({m.grade.points.toFixed(1)})
-              </span>
-            </div>
+        {/* Summary KPI Strip */}
+        <div className="px-6 py-4 bg-[#F5F5F7] dark:bg-[#1D1D1F] border-b border-black/[0.06] dark:border-white/[0.08] grid grid-cols-3 gap-3 text-center">
+          <div>
+            <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#86868B]">
+              {dict.projected}
+            </p>
+            <p className="text-xl font-black font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
+              {metrics.projectedTotal}%
+            </p>
           </div>
-
-          {/* Attendance */}
-          <div className="space-y-2.5 pb-4 border-b border-slate-200 dark:border-white/[0.08]">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <UserCheck
-                  className={`w-4 h-4 ${attSafe ? 'text-emerald-500' : 'text-rose-500'}`}
-                />
-                <span>{isAr ? 'نسبة الحضور في المقرر' : 'Course Attendance'}</span>
-              </span>
-              <span
-                className={`font-num font-extrabold ${
-                  attSafe
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
-                }`}
-              >
-                {att}% ({isAr ? `الحد ${minSafeAtt}%` : `Min ${minSafeAtt}%`})
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={att}
-                onChange={(e) => onSetAttendance(course.code, Number(e.target.value))}
-                className="flex-1 bg-slate-200 dark:bg-slate-700"
-              />
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSetAttendance(course.code, Math.max(0, att - 1))}
-                  className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-white flex items-center justify-center"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSetAttendance(course.code, Math.min(100, att + 1))}
-                  className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-white flex items-center justify-center"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-            <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-500 dark:text-slate-400">
-              <input
-                type="checkbox"
-                checked={course.pendingExcuse}
-                onChange={() => onToggleExcuse(course.code)}
-                className="accent-amber-500 w-3.5 h-3.5"
-              />
-              <span>
-                {isAr
-                  ? course.excuseNoteAr || 'عذر غياب قيد المراجعة'
-                  : course.excuseNoteEn || 'Pending excuse under review'}
-              </span>
-            </label>
+          <div>
+            <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#86868B]">
+              {dict.gradeLabel}
+            </p>
+            <p className={`text-xl font-black font-mono ${metrics.grade.colorClass}`}>
+              {metrics.grade.letter}
+            </p>
           </div>
-
-          {/* Sliders */}
-          <div className="divide-y divide-slate-200/80 dark:divide-white/[0.07]">
-            {course.items.map((item, idx) => {
-              const itemName = isAr ? item.nameAr : item.nameEn || item.nameAr;
-              const weighted = (
-                ((Number(item.score) || 0) / (Number(item.max) || 1)) *
-                (Number(item.weight) || 0)
-              ).toFixed(1);
-
-              return (
-                <div key={item.id + idx} className="py-3.5 first:pt-0 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleItemGraded(course.code, idx)}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${
-                          item.graded
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                            : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {item.graded ? (isAr ? 'مرصود' : 'Graded') : isAr ? 'متوقع' : 'Sim'}
-                      </button>
-                      <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-                        {itemName}
-                      </span>
-                    </div>
-                    <span className="font-num text-slate-500 dark:text-slate-400 shrink-0">
-                      {weighted} / {item.weight}%
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={0}
-                      max={item.max}
-                      step={0.5}
-                      value={item.score}
-                      onChange={(e) =>
-                        onUpdateItemScore(course.code, idx, Number(e.target.value))
-                      }
-                      className="flex-1 bg-slate-200 dark:bg-slate-700"
-                    />
-                    <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 shrink-0">
-                      <input
-                        type="number"
-                        min={0}
-                        max={item.max}
-                        step={0.5}
-                        value={item.score}
-                        onChange={(e) =>
-                          onUpdateItemScore(course.code, idx, Number(e.target.value))
-                        }
-                        className="w-11 bg-transparent text-center text-xs font-extrabold text-slate-900 dark:text-white font-num focus:outline-none"
-                      />
-                      <span className="text-[10px] text-slate-400 font-num">/{item.max}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+          <div>
+            <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#86868B]">GPA</p>
+            <p className="text-xl font-black font-mono text-[#0071E3] dark:text-[#2997FF]">
+              {metrics.grade.points.toFixed(2)}
+            </p>
           </div>
-
-          {/* Target Final Exam Table */}
-          <FinalTargetTable course={course} scale={state.config.scale} lang={state.lang} />
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B0E14] flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenFullSimulator(course.code);
-              onClose();
-            }}
-            className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap"
-          >
-            {dict.openFullSim}
-          </button>
+        {/* Scrollable Items */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {course.items.map((item, idx) => {
+            const max = Number(item.max) || 1;
+            const score = Math.min(Math.max(Number(item.score) || 0, 0), max);
+
+            return (
+              <div
+                key={item.id + idx}
+                className="p-3.5 rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {item.name}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <FreeNumberInput
+                      value={score}
+                      min={0}
+                      max={max}
+                      onChange={(v) => onUpdateItem(course.code, idx, { score: v })}
+                      className="w-16 text-center py-1 rounded-lg bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+                    />
+                    <span className="text-xs font-mono text-[#86868B]">/ {max}</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={max}
+                  step={0.5}
+                  value={score}
+                  onChange={(e) =>
+                    onUpdateItem(course.code, idx, { score: Number(e.target.value) })
+                  }
+                  className="w-full"
+                />
+              </div>
+            );
+          })}
+
+          {/* Attendance Quick Control */}
+          <div className="p-4 rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+              <span className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {dict.attendanceLabel}:{' '}
+                <span
+                  className={`font-mono ${
+                    att < minSafeAtt
+                      ? 'text-[#D70015] dark:text-[#FF453A]'
+                      : 'text-[#248A3D] dark:text-[#30D158]'
+                  }`}
+                >
+                  {att}%
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onUpdateAttendance(course.code, Math.max(0, att - 2))}
+                className="w-7 h-7 rounded-lg bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7]"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateAttendance(course.code, Math.min(100, att + 2))}
+                className="w-7 h-7 rounded-lg bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Action */}
+        <div className="p-4 border-t border-black/[0.06] dark:border-white/[0.08]">
           <button
             type="button"
             onClick={() => {
               onApproveCourse(course.code);
               onClose();
             }}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 rounded-xl bg-[#248A3D] hover:bg-[#1F7A35] dark:bg-[#30D158] dark:hover:bg-[#28BD4D] text-white dark:text-black text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{dict.approveTransfer}</span>

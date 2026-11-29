@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import {
+  Download,
   FileSpreadsheet,
+  FolderOpen,
   KeyRound,
   LayoutGrid,
   List,
   Lock,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
+  Share2,
   Trash2,
 } from 'lucide-react';
-import type { I18nDict } from '../data/i18n';
+import type { LocaleDict } from '../locales';
 import type {
   AppState,
   CourseCategory,
@@ -20,515 +22,459 @@ import type {
   PlanFilter,
   PlanViewMode,
 } from '../types/academic';
-import { isCourseAvailable } from '../utils/academicEngine';
+import { isCourseAvailable, normalizeCodeKey } from '../utils/academicEngine';
 
 interface DegreePlanViewProps {
   state: AppState;
-  dict: I18nDict;
-  onSetFilter: (filter: PlanFilter) => void;
-  onSetViewMode: (mode: PlanViewMode) => void;
-  onChangeStatus: (code: string, status: CourseStatus) => void;
-  onUndoCompleted: (code: string) => void;
-  onOpenAddPlanCourse: () => void;
-  onOpenEditPlanCourse: (course: PlanCourse) => void;
-  onDeletePlanCourse: (code: string) => void;
+  dict: LocaleDict;
+  onChangeFilter: (filter: PlanFilter) => void;
+  onChangeViewMode: (mode: PlanViewMode) => void;
+  onOpenNewCourse: () => void;
   onOpenBulkImport: () => void;
+  onOpenCurriculum: () => void;
+  onSharePlan: () => void;
+  onExportCsv: () => void;
+  onEditCourse: (course: PlanCourse) => void;
+  onDeleteCourse: (code: string) => void;
+  onChangeCourseStatus: (code: string, status: CourseStatus) => void;
 }
 
 export function DegreePlanView({
   state,
   dict,
-  onSetFilter,
-  onSetViewMode,
-  onChangeStatus,
-  onUndoCompleted,
-  onOpenAddPlanCourse,
-  onOpenEditPlanCourse,
-  onDeletePlanCourse,
+  onChangeFilter,
+  onChangeViewMode,
+  onOpenNewCourse,
   onOpenBulkImport,
+  onOpenCurriculum,
+  onSharePlan,
+  onExportCsv,
+  onEditCourse,
+  onDeleteCourse,
+  onChangeCourseStatus,
 }: DegreePlanViewProps) {
-  const isAr = state.lang === 'ar';
   const [search, setSearch] = useState('');
-  const internCh = Number(state.config.internshipCh) || 75;
 
-  const completedSet = new Set(
-    state.plan.filter((p) => p.status === 'completed').map((p) => p.code.toUpperCase())
+  const completedKeys = new Set(
+    state.plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
   );
   const completedCh = state.plan
     .filter((p) => p.status === 'completed')
     .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
+  const internshipCh = Number(state.config.internshipCh) || 75;
 
-  const counts: Record<PlanFilter, number> = {
+  const counts = {
     all: state.plan.length,
     available: state.plan.filter(
-      (c) => isCourseAvailable(c, completedSet, completedCh, internCh) && c.status === 'remaining'
+      (c) =>
+        (c.status === 'remaining' || c.status === 'retake') &&
+        isCourseAvailable(c, completedKeys, completedCh, internshipCh)
     ).length,
     current: state.plan.filter((c) => c.status === 'current').length,
     completed: state.plan.filter((c) => c.status === 'completed').length,
     gateway: state.plan.filter((c) => c.isGateway).length,
   };
 
-  const filters: { key: PlanFilter; labelAr: string; labelEn: string }[] = [
-    { key: 'all', labelAr: `الكل (${counts.all})`, labelEn: `All (${counts.all})` },
-    {
-      key: 'available',
-      labelAr: `متاحة الآن (${counts.available})`,
-      labelEn: `Available (${counts.available})`,
-    },
-    {
-      key: 'current',
-      labelAr: `قيد الدراسة (${counts.current})`,
-      labelEn: `Current (${counts.current})`,
-    },
-    {
-      key: 'completed',
-      labelAr: `المكتملة (${counts.completed})`,
-      labelEn: `Completed (${counts.completed})`,
-    },
-    {
-      key: 'gateway',
-      labelAr: `المفاتيح (${counts.gateway})`,
-      labelEn: `Gateways (${counts.gateway})`,
-    },
-  ];
-
-  const categories: { key: CourseCategory; titleAr: string; titleEn: string }[] = [
-    { key: 'university', titleAr: 'متطلبات الجامعة', titleEn: 'University Requirements' },
-    { key: 'college', titleAr: 'متطلبات الكلية', titleEn: 'College Requirements' },
-    { key: 'major', titleAr: 'متطلبات التخصص الإجبارية', titleEn: 'Major Requirements' },
-    {
-      key: 'elective',
-      titleAr: 'المقررات الاختيارية والتدريب الميداني',
-      titleEn: 'Electives & Field Internship',
-    },
-  ];
-
-  const query = search.trim().toLowerCase();
-
-  const matchesFilter = (c: PlanCourse) => {
-    const available = isCourseAvailable(c, completedSet, completedCh, internCh);
-    if (state.planFilter === 'available' && !(available && c.status === 'remaining')) return false;
-    if (state.planFilter === 'current' && c.status !== 'current') return false;
-    if (state.planFilter === 'completed' && c.status !== 'completed') return false;
-    if (state.planFilter === 'gateway' && !c.isGateway) return false;
-
-    if (query) {
-      return (
-        c.code.toLowerCase().includes(query) ||
-        (c.nameAr || '').toLowerCase().includes(query) ||
-        (c.nameEn || '').toLowerCase().includes(query)
-      );
+  const q = search.trim().toLowerCase();
+  const filtered = state.plan.filter((c) => {
+    const avail = isCourseAvailable(c, completedKeys, completedCh, internshipCh);
+    if (state.planFilter === 'available') {
+      if (!((c.status === 'remaining' || c.status === 'retake') && avail)) return false;
+    } else if (state.planFilter === 'current' && c.status !== 'current') {
+      return false;
+    } else if (state.planFilter === 'completed' && c.status !== 'completed') {
+      return false;
+    } else if (state.planFilter === 'gateway' && !c.isGateway) {
+      return false;
     }
-    return true;
-  };
 
-  const filteredSections = categories
-    .map((cat) => ({
-      ...cat,
-      courses: state.plan.filter((c) => c.cat === cat.key && matchesFilter(c)),
-    }))
-    .filter((sec) => sec.courses.length > 0);
-
-  const renderStatusText = (c: PlanCourse, available: boolean) => {
-    if (c.status === 'completed') {
-      return (
-        <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-          {isAr ? 'مكتملة' : 'Completed'}
-          {c.finalLetter ? ` (${c.finalLetter})` : ''}
-        </span>
-      );
-    }
-    if (c.status === 'current') {
-      return (
-        <span className="text-amber-600 dark:text-amber-400 font-bold">
-          {isAr ? 'قيد الدراسة' : 'In Progress'}
-        </span>
-      );
-    }
-    if (c.status === 'withdrawn') {
-      return (
-        <span className="text-slate-500 dark:text-slate-400 font-semibold">
-          {isAr ? 'منسحب (W)' : 'Withdrawn (W)'}
-        </span>
-      );
-    }
-    if (c.status === 'retake') {
-      return (
-        <span className="text-rose-600 dark:text-rose-400 font-bold">
-          {isAr ? 'إعادة' : 'Retake'}
-        </span>
-      );
-    }
-    if (available) {
-      return (
-        <span className="text-sky-600 dark:text-sky-400 font-bold">
-          {isAr ? 'متاحة للتسجيل' : 'Available'}
-        </span>
-      );
-    }
+    if (!q) return true;
     return (
-      <span className="text-slate-400 dark:text-slate-500 inline-flex items-center gap-1 font-medium">
-        <Lock className="w-3 h-3" />
-        <span>{isAr ? 'مغلقة' : 'Locked'}</span>
-      </span>
+      c.code.toLowerCase().includes(q) ||
+      c.name.toLowerCase().includes(q) ||
+      (c.term || '').toLowerCase().includes(q)
     );
-  };
+  });
 
-  const formatPrereqs = (c: PlanCourse) => {
-    if (!c.prereqs || c.prereqs.length === 0) return isAr ? 'لا يوجد' : 'None';
-    return c.prereqs
-      .map((p) => (p === '75_CH' ? (isAr ? `${internCh} ساعة` : `${internCh} CH`) : p))
-      .join(' + ');
+  const categories: { id: CourseCategory; label: string }[] = [
+    { id: 'university', label: dict.catUniversity },
+    { id: 'college', label: dict.catCollege },
+    { id: 'major', label: dict.catMajor },
+    { id: 'elective', label: dict.catElective },
+  ];
+
+  const filterTabs: { id: PlanFilter; label: string; count: number }[] = [
+    { id: 'all', label: dict.filterAll, count: counts.all },
+    { id: 'available', label: dict.filterAvailable, count: counts.available },
+    { id: 'current', label: dict.filterCurrent, count: counts.current },
+    { id: 'completed', label: dict.filterCompleted, count: counts.completed },
+    { id: 'gateway', label: dict.filterGateway, count: counts.gateway },
+  ];
+
+  const statusTone = (c: PlanCourse, avail: boolean) => {
+    if (c.status === 'completed')
+      return 'bg-[#248A3D]/10 dark:bg-[#30D158]/15 text-[#248A3D] dark:text-[#30D158]';
+    if (c.status === 'current')
+      return 'bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF]';
+    if (c.status === 'withdrawn')
+      return 'bg-[#D70015]/10 dark:bg-[#FF453A]/15 text-[#D70015] dark:text-[#FF453A]';
+    if (c.status === 'retake')
+      return 'bg-[#FF9F0A]/15 text-[#B25000] dark:text-[#FF9F0A]';
+    if (!avail)
+      return 'bg-black/[0.05] dark:bg-white/[0.06] text-[#86868B]';
+    return 'bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]';
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header & Controls */}
-      <div className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-              {isAr
-                ? `خريطة التخصص التفاعلية (${state.config.totalCh} ساعة)`
-                : `Interactive Degree Plan (${state.config.totalCh} CH)`}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{dict.planSub}</p>
-          </div>
-
+    <div className="space-y-5">
+      {/* Contextual Plan Toolbar: Everything related to Degree Plan in one clean place */}
+      <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onOpenBulkImport}
-              className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-sky-500" />
-              <span>{dict.bulkImport}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAddPlanCourse}
-              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              onClick={onOpenNewCourse}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{dict.newCourse}</span>
             </button>
+            <button
+              type="button"
+              onClick={onOpenCurriculum}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
+              <span>{dict.curriculumLibrary}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenBulkImport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>{dict.bulkImport}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSharePlan}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{dict.sharePlan}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+          </div>
 
-            <div className="flex items-center bg-slate-100 dark:bg-[#0B0E14] p-1 rounded-xl border border-slate-200 dark:border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => onSetViewMode('cards')}
-                aria-label="Cards view"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  state.planViewMode === 'cards'
-                    ? 'bg-white dark:bg-[#12161F] text-amber-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetViewMode('table')}
-                aria-label="Table view"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  state.planViewMode === 'table'
-                    ? 'bg-white dark:bg-[#12161F] text-amber-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <List className="w-4 h-4" />
-              </button>
-            </div>
+          <div className="inline-flex p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('cards')}
+              className={`p-1.5 rounded-lg transition-colors ${
+                state.planViewMode === 'cards'
+                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
+                  : 'text-[#86868B]'
+              }`}
+              aria-label="Cards view"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('table')}
+              className={`p-1.5 rounded-lg transition-colors ${
+                state.planViewMode === 'table'
+                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
+                  : 'text-[#86868B]'
+              }`}
+              aria-label="Table view"
+            >
+              <List className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {/* Search & Segmented Filters */}
-        <div className="flex flex-col lg:flex-row gap-3">
+        {/* Search & Filter Row */}
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={dict.searchPlaceholder}
-              className="w-full bg-slate-50 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-xl ps-10 pe-4 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+              className="w-full ps-10 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:border-[#0071E3] dark:focus:border-[#2997FF]"
             />
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0B0E14] rounded-xl border border-slate-200 dark:border-white/[0.08] overflow-x-auto">
-            {filters.map((f) => {
-              const active = state.planFilter === f.key;
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filterTabs.map((tab) => {
+              const active = state.planFilter === tab.id;
               return (
                 <button
-                  key={f.key}
+                  key={tab.id}
                   type="button"
-                  onClick={() => onSetFilter(f.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
+                  onClick={() => onChangeFilter(tab.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 ${
                     active
-                      ? 'bg-white dark:bg-[#181D29] text-slate-900 dark:text-amber-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F]'
+                      : 'bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
-                  {isAr ? f.labelAr : f.labelEn}
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[11px] opacity-70">{tab.count}</span>
                 </button>
               );
             })}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Filtered Plan Content */}
-      {filteredSections.length === 0 ? (
-        <div className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-10 text-center space-y-3">
-          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            {isAr
-              ? 'لا توجد مقررات مطابقة للبحث أو الفلتر الحالي.'
-              : 'No courses match your search or selected filter.'}
+      {/* Empty Plan State */}
+      {state.plan.length === 0 ? (
+        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-10 text-center space-y-4">
+          <h3 className="text-base font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            {dict.emptyPlanTitle}
+          </h3>
+          <p className="text-xs text-[#6E6E73] dark:text-[#86868B] max-w-md mx-auto">
+            {dict.emptyPlanDesc}
           </p>
-          {(state.planFilter !== 'all' || search) && (
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                onSetFilter('all');
-              }}
-              className="px-4 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400 text-xs font-bold"
+              onClick={onOpenCurriculum}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
             >
-              {isAr ? 'عرض جميع المقررات' : 'Show All Courses'}
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>{dict.curriculumLibrary}</span>
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={onOpenNewCourse}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{dict.newCourse}</span>
+            </button>
+          </div>
+        </section>
+      ) : filtered.length === 0 ? (
+        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-[#6E6E73] dark:text-[#86868B]">
+            {dict.noMatchingCourses}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              onChangeFilter('all');
+            }}
+            className="px-4 py-2 rounded-xl bg-[#0071E3] text-white text-xs font-bold"
+          >
+            {dict.showAllCourses}
+          </button>
+        </section>
+      ) : state.planViewMode === 'table' ? (
+        /* Table View */
+        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-xs">
+              <thead>
+                <tr className="border-b border-black/[0.07] dark:border-white/[0.08] bg-[#F5F5F7]/70 dark:bg-[#1D1D1F] text-[#6E6E73] dark:text-[#86868B]">
+                  <th className="px-4 py-3 font-bold text-start">{dict.codeCol}</th>
+                  <th className="px-4 py-3 font-bold text-start">{dict.courseCol}</th>
+                  <th className="px-4 py-3 font-bold text-start">{dict.creditsCol}</th>
+                  <th className="px-4 py-3 font-bold text-start">{dict.prereqLabel}</th>
+                  <th className="px-4 py-3 font-bold text-start">{dict.statusCol}</th>
+                  <th className="px-4 py-3 font-bold text-end">{dict.actionsCol}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                {filtered.map((course) => {
+                  const avail = isCourseAvailable(course, completedKeys, completedCh, internshipCh);
+                  return (
+                    <tr
+                      key={course.code}
+                      className="hover:bg-[#F5F5F7]/50 dark:hover:bg-white/[0.02] transition-colors"
+                    >
+                      <td className="px-4 py-3 font-mono font-bold text-[#0071E3] dark:text-[#2997FF] whitespace-nowrap">
+                        {course.code}
+                        {course.isGateway && (
+                          <KeyRound className="w-3.5 h-3.5 inline ms-1.5 text-[#B25000] dark:text-[#FF9F0A]" />
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                        {course.name}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#6E6E73] dark:text-[#A1A1A6]">
+                        {course.ch}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#6E6E73] dark:text-[#86868B]">
+                        {course.prereqs?.length ? course.prereqs.join(', ') : dict.prereqNone}
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={course.status}
+                          onChange={(e) =>
+                            onChangeCourseStatus(course.code, e.target.value as CourseStatus)
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border border-black/[0.06] dark:border-white/[0.08] focus:outline-none ${statusTone(course, avail)}`}
+                        >
+                          <option value="remaining">{dict.statusRemaining}</option>
+                          <option value="current">{dict.statusCurrent}</option>
+                          <option value="completed">{dict.statusCompleted}</option>
+                          <option value="retake">{dict.statusRetake}</option>
+                          <option value="withdrawn">{dict.statusWithdrawn}</option>
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-end whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onEditCourse(course)}
+                          className="p-1.5 rounded-lg text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] me-1"
+                          title={dict.editLabel}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteCourse(course.code)}
+                          className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                          title={dict.deleteLabel}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : (
+        /* Grouped Cards View */
         <div className="space-y-6">
-          {filteredSections.map((section) => {
-            const catHours = section.courses.reduce((sum, c) => sum + (Number(c.ch) || 0), 0);
+          {categories.map((cat) => {
+            const list = filtered.filter((c) => c.cat === cat.id);
+            if (list.length === 0) return null;
+            const catCh = list.reduce((s, c) => s + (Number(c.ch) || 0), 0);
+
             return (
-              <div key={section.key} className="space-y-3">
+              <section key={cat.id} className="space-y-3">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-                    {isAr
-                      ? `${section.titleAr} · ${catHours} ساعة`
-                      : `${section.titleEn} · ${catHours} CH`}
+                  <h3 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {cat.label}
                   </h3>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-num">
-                    {section.courses.length} {isAr ? 'مقررات' : 'Courses'}
+                  <span className="text-xs font-mono font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                    {list.length} · {catCh} {dict.chUnit}
                   </span>
                 </div>
 
-                {state.planViewMode === 'cards' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {section.courses.map((c) => {
-                      const available = isCourseAvailable(c, completedSet, completedCh, internCh);
-                      const title = isAr ? c.nameAr : c.nameEn || c.nameAr;
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {list.map((course) => {
+                    const avail = isCourseAvailable(
+                      course,
+                      completedKeys,
+                      completedCh,
+                      internshipCh
+                    );
+                    const locked = !avail && course.status === 'remaining';
 
-                      return (
-                        <div
-                          key={c.code}
-                          className={`bg-white dark:bg-[#12161F] border rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors ${
-                            c.status === 'completed'
-                              ? 'border-emerald-500/35'
-                              : c.status === 'current'
-                                ? 'border-amber-500/40'
-                                : 'border-slate-200 dark:border-white/[0.08]'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <div className="flex items-center gap-1.5 font-num">
-                                <span className="font-extrabold text-amber-600 dark:text-amber-400">
-                                  {c.code}
-                                </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="text-slate-500 dark:text-slate-400">
-                                  {c.ch} {dict.chShort}
-                                </span>
-                                {c.isGateway && (
-                                  <KeyRound
-                                    className="w-3 h-3 text-amber-500"
-                                    aria-label="Gateway course"
-                                  />
-                                )}
-                              </div>
-                              {renderStatusText(c, available)}
-                            </div>
-
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-2 leading-snug">
-                              {title}
-                            </h4>
-                          </div>
-
-                          {c.status === 'completed' && (
-                            <div className="flex items-center justify-between gap-2 text-xs pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
-                              <span className="text-emerald-700 dark:text-emerald-400 font-num font-semibold">
-                                {typeof c.finalScore === 'number'
-                                  ? `${c.finalScore}% (${c.finalLetter || ''})`
-                                  : isAr
-                                    ? 'محتسبة في المنجز'
-                                    : 'Counted in CH'}
+                    return (
+                      <article
+                        key={course.code}
+                        className={`bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-opacity ${
+                          locked ? 'opacity-70' : ''
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold font-mono text-[#0071E3] dark:text-[#2997FF]">
+                                {course.code}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => onUndoCompleted(c.code)}
-                                className="text-amber-600 dark:text-amber-400 hover:underline font-bold inline-flex items-center gap-1"
-                              >
-                                <RotateCcw className="w-3 h-3" />
-                                <span>{dict.undoLabel}</span>
-                              </button>
-                            </div>
-                          )}
-
-                          <div className="pt-3 border-t border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-2">
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                              {isAr ? 'المتطلب: ' : 'Prereq: '}
-                              <span className="font-semibold text-slate-700 dark:text-slate-200 font-num">
-                                {formatPrereqs(c)}
+                              <span className="text-[11px] font-mono text-[#86868B]">
+                                · {course.ch} {dict.chShort}
                               </span>
-                            </p>
+                              {course.isGateway && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B25000] dark:text-[#FF9F0A]">
+                                  <KeyRound className="w-3 h-3" />
+                                  {course.unlocksCount}
+                                </span>
+                              )}
+                              {locked && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#86868B]">
+                                  <Lock className="w-3 h-3" />
+                                  {dict.statusLocked}
+                                </span>
+                              )}
+                            </div>
 
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => onOpenEditPlanCourse(c)}
-                                title={dict.editLabel}
-                                className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.07] text-slate-500 hover:text-sky-500 flex items-center justify-center transition-colors"
+                                onClick={() => onEditCourse(course)}
+                                className="p-1.5 rounded-lg text-[#6E6E73] dark:text-[#86868B] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                                aria-label="Edit course"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onDeletePlanCourse(c.code)}
-                                title={dict.deleteLabel}
-                                className="w-7 h-7 rounded-lg hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 flex items-center justify-center transition-colors"
+                                onClick={() => onDeleteCourse(course.code)}
+                                className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                                aria-label="Delete course"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                              <select
-                                value={c.status}
-                                onChange={(e) =>
-                                  onChangeStatus(c.code, e.target.value as CourseStatus)
-                                }
-                                aria-label={`Status for ${c.code}`}
-                                className="bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 dark:text-white focus:border-amber-500 focus:outline-none"
-                              >
-                                <option value="remaining">{isAr ? 'متبقية' : 'Remaining'}</option>
-                                <option value="current">{isAr ? 'مسجلة' : 'Current'}</option>
-                                <option value="completed">{isAr ? 'مكتملة' : 'Completed'}</option>
-                                <option value="withdrawn">{isAr ? 'منسحب W' : 'Withdrawn'}</option>
-                                <option value="retake">{isAr ? 'إعادة' : 'Retake'}</option>
-                              </select>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] rounded-2xl overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-start text-xs">
-                        <thead className="bg-slate-50 dark:bg-[#0B0E14] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/[0.08]">
-                          <tr>
-                            <th className="py-3 px-4 font-bold">{isAr ? 'الرمز' : 'Code'}</th>
-                            <th className="py-3 px-4 font-bold">{isAr ? 'المقرر' : 'Course'}</th>
-                            <th className="py-3 px-4 font-bold text-center">
-                              {isAr ? 'الساعات' : 'CH'}
-                            </th>
-                            <th className="py-3 px-4 font-bold">
-                              {isAr ? 'المتطلب السابق' : 'Prerequisites'}
-                            </th>
-                            <th className="py-3 px-4 font-bold">{isAr ? 'الحالة' : 'Status'}</th>
-                            <th className="py-3 px-4 font-bold text-end">
-                              {isAr ? 'الإجراءات' : 'Actions'}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
-                          {section.courses.map((c) => {
-                            const available = isCourseAvailable(
-                              c,
-                              completedSet,
-                              completedCh,
-                              internCh
-                            );
-                            const title = isAr ? c.nameAr : c.nameEn || c.nameAr;
 
-                            return (
-                              <tr
-                                key={c.code}
-                                className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
-                              >
-                                <td className="py-3 px-4 font-extrabold text-amber-600 dark:text-amber-400 font-num whitespace-nowrap">
-                                  {c.code}
-                                </td>
-                                <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                                  {title}
-                                </td>
-                                <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-300 font-num">
-                                  {c.ch}
-                                </td>
-                                <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-num">
-                                  {formatPrereqs(c)}
-                                </td>
-                                <td className="py-3 px-4 whitespace-nowrap">
-                                  {renderStatusText(c, available)}
-                                </td>
-                                <td className="py-3 px-4 text-end whitespace-nowrap">
-                                  <div className="inline-flex items-center gap-1.5">
-                                    {c.status === 'completed' && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onUndoCompleted(c.code)}
-                                        className="px-2 py-1 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-400 text-[11px] font-bold"
-                                      >
-                                        {dict.undoLabel}
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenEditPlanCourse(c)}
-                                      className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.07] text-slate-500 hover:text-sky-500 inline-flex items-center justify-center"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onDeletePlanCourse(c.code)}
-                                      className="w-7 h-7 rounded-lg hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 inline-flex items-center justify-center"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                    <select
-                                      value={c.status}
-                                      onChange={(e) =>
-                                        onChangeStatus(c.code, e.target.value as CourseStatus)
-                                      }
-                                      className="bg-slate-100 dark:bg-[#0B0E14] border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 dark:text-white"
-                                    >
-                                      <option value="remaining">
-                                        {isAr ? 'متبقية' : 'Remaining'}
-                                      </option>
-                                      <option value="current">
-                                        {isAr ? 'مسجلة' : 'Current'}
-                                      </option>
-                                      <option value="completed">
-                                        {isAr ? 'مكتملة' : 'Completed'}
-                                      </option>
-                                      <option value="withdrawn">
-                                        {isAr ? 'منسحب W' : 'Withdrawn'}
-                                      </option>
-                                      <option value="retake">{isAr ? 'إعادة' : 'Retake'}</option>
-                                    </select>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-              </div>
+                          <h4 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
+                            {course.name}
+                          </h4>
+
+                          {course.prereqs && course.prereqs.length > 0 && (
+                            <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] font-mono">
+                              {dict.prereqLabel}: {course.prereqs.join(', ')}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                          <select
+                            value={course.status}
+                            onChange={(e) =>
+                              onChangeCourseStatus(course.code, e.target.value as CourseStatus)
+                            }
+                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border border-black/[0.06] dark:border-white/[0.08] focus:outline-none ${statusTone(course, avail)}`}
+                          >
+                            <option value="remaining">{dict.statusRemaining}</option>
+                            <option value="current">{dict.statusCurrent}</option>
+                            <option value="completed">{dict.statusCompleted}</option>
+                            <option value="retake">{dict.statusRetake}</option>
+                            <option value="withdrawn">{dict.statusWithdrawn}</option>
+                          </select>
+
+                          {course.finalLetter && (
+                            <span className="text-xs font-extrabold font-mono text-[#248A3D] dark:text-[#30D158]">
+                              {course.finalLetter}
+                            </span>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>

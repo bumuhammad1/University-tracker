@@ -12,33 +12,50 @@ import type {
   UniversityConfig,
 } from '../types/academic';
 
-export function getGradeInfo(percentage: number, scale: GradingScale): GradeInfo {
-  const pct = Number(percentage) || 0;
-  if (scale === 'minus') {
-    if (pct >= 93) return { letter: 'A', points: 4.0, colorClass: 'text-emerald-600 dark:text-emerald-400' };
-    if (pct >= 90) return { letter: 'A-', points: 3.7, colorClass: 'text-emerald-600 dark:text-emerald-400' };
-    if (pct >= 87) return { letter: 'B+', points: 3.3, colorClass: 'text-sky-600 dark:text-sky-400' };
-    if (pct >= 83) return { letter: 'B', points: 3.0, colorClass: 'text-sky-600 dark:text-sky-400' };
-    if (pct >= 80) return { letter: 'B-', points: 2.7, colorClass: 'text-sky-500 dark:text-sky-300' };
-    if (pct >= 77) return { letter: 'C+', points: 2.3, colorClass: 'text-amber-600 dark:text-amber-400' };
-    if (pct >= 73) return { letter: 'C', points: 2.0, colorClass: 'text-amber-600 dark:text-amber-400' };
-    if (pct >= 70) return { letter: 'C-', points: 1.7, colorClass: 'text-amber-500 dark:text-amber-300' };
-    if (pct >= 60) return { letter: 'D', points: 1.0, colorClass: 'text-orange-600 dark:text-orange-400' };
-    return { letter: 'F', points: 0.0, colorClass: 'text-rose-600 dark:text-rose-400' };
-  }
-
-  // Standard 4.00 Scale (Lusail University & Qatar University)
-  if (pct >= 90) return { letter: 'A', points: 4.0, colorClass: 'text-emerald-600 dark:text-emerald-400' };
-  if (pct >= 85) return { letter: 'B+', points: 3.5, colorClass: 'text-sky-600 dark:text-sky-400' };
-  if (pct >= 80) return { letter: 'B', points: 3.0, colorClass: 'text-sky-500 dark:text-sky-300' };
-  if (pct >= 75) return { letter: 'C+', points: 2.5, colorClass: 'text-amber-600 dark:text-amber-400' };
-  if (pct >= 70) return { letter: 'C', points: 2.0, colorClass: 'text-amber-500 dark:text-amber-300' };
-  if (pct >= 65) return { letter: 'D+', points: 1.5, colorClass: 'text-orange-600 dark:text-orange-400' };
-  if (pct >= 60) return { letter: 'D', points: 1.0, colorClass: 'text-orange-500 dark:text-orange-300' };
-  return { letter: 'F', points: 0.0, colorClass: 'text-rose-600 dark:text-rose-400' };
+export function getMaxScale(scale: GradingScale): number {
+  return scale === 'five' ? 5.0 : 4.0;
 }
 
-export function gradeLetterToPoints(letter?: string | null): number | null {
+export function getGradeInfo(percentage: number, scale: GradingScale): GradeInfo {
+  const pct = Number(percentage) || 0;
+
+  if (scale === 'five') {
+    if (pct >= 95) return { letter: 'A+', points: 5.0, maxScale: 5.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
+    if (pct >= 90) return { letter: 'A', points: 4.75, maxScale: 5.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
+    if (pct >= 85) return { letter: 'B+', points: 4.5, maxScale: 5.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
+    if (pct >= 80) return { letter: 'B', points: 4.0, maxScale: 5.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
+    if (pct >= 75) return { letter: 'C+', points: 3.5, maxScale: 5.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+    if (pct >= 70) return { letter: 'C', points: 3.0, maxScale: 5.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+    if (pct >= 65) return { letter: 'D+', points: 2.5, maxScale: 5.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
+    if (pct >= 60) return { letter: 'D', points: 2.0, maxScale: 5.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
+    return { letter: 'F', points: 1.0, maxScale: 5.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+  }
+
+  if (scale === 'minus') {
+    if (pct >= 93) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
+    if (pct >= 90) return { letter: 'A-', points: 3.7, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
+    if (pct >= 87) return { letter: 'B+', points: 3.3, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
+    if (pct >= 83) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
+    if (pct >= 80) return { letter: 'B-', points: 2.7, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#64D2FF]' };
+    if (pct >= 77) return { letter: 'C+', points: 2.3, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+    if (pct >= 73) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+    if (pct >= 70) return { letter: 'C-', points: 1.7, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+    if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
+    return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+  }
+
+  // Standard 4.00 Scale
+  if (pct >= 90) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-[#248A3D] dark:text-[#30D158]' };
+  if (pct >= 85) return { letter: 'B+', points: 3.5, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#2997FF]' };
+  if (pct >= 80) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#0071E3] dark:text-[#64D2FF]' };
+  if (pct >= 75) return { letter: 'C+', points: 2.5, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+  if (pct >= 70) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-[#B25000] dark:text-[#FF9F0A]' };
+  if (pct >= 65) return { letter: 'D+', points: 1.5, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
+  if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-[#C93400] dark:text-[#FF9F0A]' };
+  return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-[#D70015] dark:text-[#FF453A]' };
+}
+
+export function gradeLetterToPoints(letter: string | undefined | null, scale: GradingScale): number | null {
   const value = String(letter || '').trim().toUpperCase();
   if (
     !value ||
@@ -46,7 +63,22 @@ export function gradeLetterToPoints(letter?: string | null): number | null {
   ) {
     return null;
   }
-  const map: Record<string, number> = {
+  if (scale === 'five') {
+    const map5: Record<string, number> = {
+      'A+': 5.0,
+      A: 4.75,
+      'B+': 4.5,
+      B: 4.0,
+      'C+': 3.5,
+      C: 3.0,
+      'D+': 2.5,
+      D: 2.0,
+      F: 1.0,
+    };
+    return Object.prototype.hasOwnProperty.call(map5, value) ? map5[value] : null;
+  }
+  const map4: Record<string, number> = {
+    'A+': 4.0,
     A: 4.0,
     'A-': 3.7,
     'B+': 3.5,
@@ -59,7 +91,7 @@ export function gradeLetterToPoints(letter?: string | null): number | null {
     D: 1.0,
     F: 0.0,
   };
-  return Object.prototype.hasOwnProperty.call(map, value) ? map[value] : null;
+  return Object.prototype.hasOwnProperty.call(map4, value) ? map4[value] : null;
 }
 
 export function calcCourseMetrics(course: ActiveCourse, scale: GradingScale): CourseMetrics {
@@ -100,6 +132,7 @@ export function calcOverallStats(state: AppState): OverallStats {
   let currentCh = 0;
   let completedPoints = 0;
   let gradedCompletedCh = 0;
+  const maxGpa = getMaxScale(state.config.scale);
 
   for (const c of state.plan) {
     const ch = Number(c.ch) || 0;
@@ -108,7 +141,7 @@ export function calcOverallStats(state: AppState): OverallStats {
       const derivedPoints =
         typeof c.finalPoints === 'number' && !Number.isNaN(c.finalPoints)
           ? c.finalPoints
-          : gradeLetterToPoints(c.finalLetter);
+          : gradeLetterToPoints(c.finalLetter, state.config.scale);
       if (typeof derivedPoints === 'number' && !Number.isNaN(derivedPoints)) {
         completedPoints += derivedPoints * ch;
         gradedCompletedCh += ch;
@@ -131,7 +164,7 @@ export function calcOverallStats(state: AppState): OverallStats {
 
   const semGpa = semCh > 0 ? semPoints / semCh : 0;
   const prevCh = Number(state.prevCh) || 0;
-  const prevGpa = Number(state.prevGpa) || 0;
+  const prevGpa = Math.min(maxGpa, Number(state.prevGpa) || 0);
   const totalGpaCh = prevCh + gradedCompletedCh + semCh;
   const totalQualityPoints = prevCh * prevGpa + completedPoints + semPoints;
   const cumGpa = totalGpaCh > 0 ? totalQualityPoints / totalGpaCh : 0;
@@ -149,21 +182,26 @@ export function calcOverallStats(state: AppState): OverallStats {
     semGpa,
     semCh,
     cumGpa,
+    maxGpa,
   };
+}
+
+export function normalizeCodeKey(code: string): string {
+  return String(code || '').trim().toLowerCase();
 }
 
 export function recalculateGatewayUnlocks(plan: PlanCourse[]): PlanCourse[] {
   return plan.map((course) => {
-    const codeUpper = (course.code || '').toUpperCase();
+    const key = normalizeCodeKey(course.code);
     const dependentCount = plan.filter(
       (other) =>
         Array.isArray(other.prereqs) &&
-        other.prereqs.some((pr) => pr.toUpperCase() === codeUpper)
+        other.prereqs.some((pr) => normalizeCodeKey(pr) === key)
     ).length;
     return {
       ...course,
       unlocksCount: dependentCount,
-      isGateway: dependentCount >= 2 || codeUpper === 'STAT 101',
+      isGateway: dependentCount >= 2,
     };
   });
 }
@@ -175,12 +213,11 @@ export function syncArchiveWithPlan(
   const nextArchive = [...archive];
   for (const p of plan) {
     if (p.status === 'completed') {
-      const exists = nextArchive.some((a) => a.code.toUpperCase() === p.code.toUpperCase());
+      const exists = nextArchive.some((a) => normalizeCodeKey(a.code) === normalizeCodeKey(p.code));
       if (!exists) {
         nextArchive.push({
           code: p.code,
-          nameAr: p.nameAr,
-          nameEn: p.nameEn || p.nameAr,
+          name: p.name,
           ch: p.ch || 3,
           finalScore: typeof p.finalScore === 'number' ? p.finalScore : null,
           finalLetter: p.finalLetter || '✓',
@@ -191,15 +228,15 @@ export function syncArchiveWithPlan(
       }
     }
   }
-  const completedPlanCodes = new Set(
-    plan.filter((p) => p.status === 'completed').map((p) => p.code.toUpperCase())
+  const completedKeys = new Set(
+    plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
   );
-  return nextArchive.filter((a) => completedPlanCodes.has(a.code.toUpperCase()));
+  return nextArchive.filter((a) => completedKeys.has(normalizeCodeKey(a.code)));
 }
 
 export function isCourseAvailable(
   course: PlanCourse,
-  completedSet: Set<string>,
+  completedKeys: Set<string>,
   completedCh: number,
   internshipCh: number
 ): boolean {
@@ -207,7 +244,7 @@ export function isCourseAvailable(
   if (!course.prereqs || course.prereqs.length === 0) return true;
   return course.prereqs.every((req) => {
     if (req === '75_CH') return completedCh >= (Number(internshipCh) || 75);
-    return completedSet.has(req.toUpperCase());
+    return completedKeys.has(normalizeCodeKey(req));
   });
 }
 
@@ -226,17 +263,15 @@ export function buildSemesterSchedule(
   internshipCh: number,
   lang: Language
 ): PlannedSemester[] {
-  const isAr = lang === 'ar';
   const simCompleted = new Set(
     plan
       .filter((p) => p.status === 'completed' || p.status === 'current')
-      .map((p) => p.code.toUpperCase())
+      .map((p) => normalizeCodeKey(p.code))
   );
   let simCompletedCh = plan
     .filter((p) => p.status === 'completed' || p.status === 'current')
     .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
 
-  // Prioritize gateway courses first so prerequisites unlock earlier
   let remaining = plan
     .filter((p) => p.status === 'remaining' || p.status === 'retake' || p.status === 'withdrawn')
     .map((p) => ({ ...p }))
@@ -245,6 +280,12 @@ export function buildSemesterSchedule(
   const m = String(startTermKey || '').match(/^(\d{4})-(spring|summer|fall)$/);
   let year = m ? Number(m[1]) : new Date().getFullYear();
   let cycle = m ? (m[2] === 'spring' ? 0 : m[2] === 'summer' ? 1 : 2) : 2;
+
+  const seasonNames = {
+    ar: ['ربيع', 'صيف', 'خريف'],
+    en: ['Spring', 'Summer', 'Fall'],
+    fr: ['Printemps', 'Été', 'Automne'],
+  }[lang];
 
   const terms: PlannedSemester[] = [];
   let safety = 0;
@@ -255,10 +296,7 @@ export function buildSemesterSchedule(
     const cap = isSummer ? sumCap : regCap;
 
     if (cap > 0) {
-      const termName = isAr
-        ? `${cycle === 0 ? 'ربيع' : cycle === 1 ? 'صيف' : 'خريف'} ${year}`
-        : `${cycle === 0 ? 'Spring' : cycle === 1 ? 'Summer' : 'Fall'} ${year}`;
-
+      const termName = `${seasonNames[cycle]} ${year}`;
       let usedCh = 0;
       const picked: PlanCourse[] = [];
 
@@ -275,16 +313,15 @@ export function buildSemesterSchedule(
 
       if (picked.length > 0) {
         for (const p of picked) {
-          simCompleted.add(p.code.toUpperCase());
+          simCompleted.add(normalizeCodeKey(p.code));
           simCompletedCh += Number(p.ch) || 0;
         }
-        const pickedCodes = new Set(picked.map((p) => p.code));
-        remaining = remaining.filter((r) => !pickedCodes.has(r.code));
+        const pickedKeys = new Set(picked.map((p) => normalizeCodeKey(p.code)));
+        remaining = remaining.filter((r) => !pickedKeys.has(normalizeCodeKey(r.code)));
         terms.push({ name: termName, isSummer, ch: usedCh, courses: picked });
       } else if (!isSummer && remaining.length > 0) {
-        // Fallback if a custom plan has a circular or missing prerequisite
         const forced = remaining.shift()!;
-        simCompleted.add(forced.code.toUpperCase());
+        simCompleted.add(normalizeCodeKey(forced.code));
         simCompletedCh += Number(forced.ch) || 0;
         terms.push({ name: termName, isSummer, ch: Number(forced.ch) || 3, courses: [forced] });
       }
@@ -300,7 +337,7 @@ export function buildSemesterSchedule(
   return terms;
 }
 
-export function normalizeArabicDigits(value: string): string {
+export function normalizeDigits(value: string): string {
   return String(value || '')
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
@@ -331,20 +368,20 @@ export async function extractCurriculumFileText(file: File): Promise<string> {
 }
 
 export function parseCurriculumText(raw: string): PlanCourse[] {
-  const text = normalizeArabicDigits(raw).replace(/\r/g, '');
+  const text = normalizeDigits(raw).replace(/\r/g, '');
   const lines = text
     .split(/\n+/)
     .map((x) => x.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
   const courses: PlanCourse[] = [];
-  const codeRe = /\b([A-Z]{2,7}[\s-]?\d{3,4})\b/gi;
+  const codeRe = /\b([A-Za-zÀ-ÿ]{2,7}[\s-]?\d{3,4})\b/gi;
 
   for (const line of lines) {
     const matches = [...line.matchAll(codeRe)];
     for (let idx = 0; idx < matches.length; idx++) {
       const match = matches[idx];
-      const code = match[1].replace(/-/g, ' ').replace(/\s+/g, ' ').toUpperCase();
+      const code = match[1].replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
       if (/^(PDF|HTTP|PAGE|TABLE)\b/i.test(code)) continue;
 
       const start = (match.index || 0) + match[0].length;
@@ -361,23 +398,22 @@ export function parseCurriculumText(raw: string): PlanCourse[] {
         .replace(/\s+/g, ' ')
         .trim();
 
-      if (!name || name.length < 2) name = 'مقرر مستخرج من التوصيف';
+      if (!name || name.length < 2) name = code;
 
       const lower = segment.toLowerCase();
-      const isElective = /elective|اختياري|اختيارية/.test(lower);
-      const isShared = /مشترك|مشتركة|university requirement|متطلبات الجامعة/.test(lower);
-      const isCollege = /college requirement|متطلبات الكلية/.test(lower);
+      const isElective = /elective|option|اختياري|اختيارية/.test(lower);
+      const isShared = /مشترك|university requirement|tronc commun|متطلبات الجامعة/.test(lower);
+      const isCollege = /college requirement|faculté|متطلبات الكلية/.test(lower);
       const prereqMatch = segment.match(
-        /(?:متطلب(?:ات)? السابق|prerequisite|pre-?req)\s*[:：-]?\s*([A-Z]{2,7}\s?\d{3,4})/i
+        /(?:متطلب(?:ات)? السابق|prerequisite|pre-?req|prérequis)\s*[:：-]?\s*([A-Za-zÀ-ÿ]{2,7}\s?\d{3,4})/i
       );
 
       courses.push({
         code,
-        nameAr: name,
-        nameEn: name,
+        name,
         ch: Math.min(12, Math.max(1, credits)),
         cat: isElective ? 'elective' : isShared ? 'university' : isCollege ? 'college' : 'major',
-        prereqs: prereqMatch ? [prereqMatch[1].toUpperCase()] : [],
+        prereqs: prereqMatch ? [prereqMatch[1].trim()] : [],
         status: 'remaining',
         term: '',
       });
@@ -387,8 +423,9 @@ export function parseCurriculumText(raw: string): PlanCourse[] {
   const unique: PlanCourse[] = [];
   const seen = new Set<string>();
   for (const course of courses) {
-    if (!seen.has(course.code)) {
-      seen.add(course.code);
+    const k = normalizeCodeKey(course.code);
+    if (!seen.has(k)) {
+      seen.add(k);
       unique.push(course);
     }
   }
@@ -399,7 +436,7 @@ export function rebuildSharedCourseLinks(profiles: CurriculumProfile[]): Curricu
   const byCode: Record<string, string[]> = {};
   for (const profile of profiles) {
     for (const c of profile.courses) {
-      const code = c.code.toUpperCase();
+      const code = normalizeCodeKey(c.code);
       byCode[code] = byCode[code] || [];
       if (!byCode[code].includes(profile.id)) byCode[code].push(profile.id);
     }
@@ -407,19 +444,17 @@ export function rebuildSharedCourseLinks(profiles: CurriculumProfile[]): Curricu
   return profiles.map((profile) => ({
     ...profile,
     sharedCourseCodes: profile.courses
-      .filter((c) => (byCode[c.code.toUpperCase()] || []).length > 1)
+      .filter((c) => (byCode[normalizeCodeKey(c.code)] || []).length > 1)
       .map((c) => c.code),
   }));
 }
 
-// Modern UTF-8 Base64 encoding/decoding (replaces deprecated escape/unescape)
 export function encodeTemplatePayload(config: UniversityConfig, plan: PlanCourse[]): string {
   const payload = {
     config,
     plan: plan.map((p) => ({
       code: p.code,
-      nameAr: p.nameAr,
-      nameEn: p.nameEn,
+      name: p.name,
       ch: p.ch,
       cat: p.cat,
       prereqs: p.prereqs,
@@ -449,21 +484,10 @@ export function decodeTemplatePayload(
 }
 
 export function buildPlanCsv(plan: PlanCourse[]): string {
-  const headers = [
-    'Code',
-    'Course Name (AR)',
-    'Course Name (EN)',
-    'Credits',
-    'Category',
-    'Prerequisites',
-    'Status',
-    'Score %',
-    'Grade',
-  ];
+  const headers = ['Code', 'Course Title', 'Credits', 'Category', 'Prerequisites', 'Status', 'Score %', 'Grade'];
   const rows = plan.map((p) => [
-    p.code,
-    `"${(p.nameAr || '').replace(/"/g, '""')}"`,
-    `"${(p.nameEn || '').replace(/"/g, '""')}"`,
+    `"${(p.code || '').replace(/"/g, '""')}"`,
+    `"${(p.name || '').replace(/"/g, '""')}"`,
     p.ch,
     p.cat,
     `"${(p.prereqs || []).join(', ')}"`,

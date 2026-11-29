@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private academic tracker workspace belonging to a single verified authenticated student.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Authenticated user email (PII, restricted to owner only)."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Student display name."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["ar", "en", "fr"],
+          "description": "Preferred interface language."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred color theme."
+        },
+        "config": {
+          "type": "object",
+          "description": "University, college, major, credit target, grading scale, internship milestone, and absence policy."
+        },
+        "prevCh": {
+          "type": "number",
+          "description": "Prior completed credit hours."
+        },
+        "prevGpa": {
+          "type": "number",
+          "description": "Prior cumulative GPA."
+        },
+        "plannerStartTerm": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Selected starting term for semester planner."
+        },
+        "plannerRegCh": {
+          "type": "number",
+          "description": "Regular semester credit load."
+        },
+        "plannerSumCh": {
+          "type": "number",
+          "description": "Summer semester credit load."
+        },
+        "plan": {
+          "type": "array",
+          "description": "Bounded list (max 250) of degree plan courses."
+        },
+        "activeCourses": {
+          "type": "array",
+          "description": "Bounded list (max 30) of active semester courses with assessments and attendance."
+        },
+        "completedArchive": {
+          "type": "array",
+          "description": "Bounded list (max 250) of completed courses archive."
+        },
+        "curriculumProfiles": {
+          "type": "array",
+          "description": "Bounded list (max 20) of saved curriculum profiles."
+        },
+        "activeCurriculumId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Currently active curriculum profile ID or empty string."
+        },
+        "academicRecord": {
+          "type": "array",
+          "description": "Bounded list (max 250) of prior academic record courses."
+        },
+        "programs": {
+          "type": "array",
+          "description": "Bounded list (max 30) of tracked academic programs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was first created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest workspace sync."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "lang",
+        "theme",
+        "config",
+        "prevCh",
+        "prevGpa",
+        "plannerStartTerm",
+        "plannerRegCh",
+        "plannerSumCh",
+        "plan",
+        "activeCourses",
+        "completedArchive",
+        "curriculumProfiles",
+        "activeCurriculumId",
+        "academicRecord",
+        "programs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Owner-isolated private academic workspace document keyed by Firebase Auth UID."
+    }
+  }
+}

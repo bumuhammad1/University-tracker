@@ -791,8 +791,10 @@ export default function App() {
         config: {
           ...prev.config,
           universityName: profile.isTemplate ? prev.config.universityName : profile.university,
-          majorName: profile.isTemplate ? profile.major : profile.major,
+          majorName: profile.major,
           totalCh,
+          // Auto-hide 75-CH Bachelor's internship milestone for shorter Master's/Diploma plans
+          internshipCh: totalCh < 75 ? 0 : prev.config.internshipCh,
         },
         plan: cloned,
         activeCourses: [],
@@ -806,13 +808,83 @@ export default function App() {
   const handleStartBlankPlan = () => {
     setState((prev) => ({
       ...prev,
-      activeCurriculumId: 'blank',
+      activeCurriculumId: '',
       plan: [],
       activeCourses: [],
       completedArchive: [],
       selectedSimCode: '',
     }));
     showToast(dict.startBlankPlan, 'info');
+  };
+
+  const handleClearEntirePlan = () => {
+    setConfirmDialog({
+      title: dict.clearCurrentPlan,
+      message:
+        state.lang === 'ar'
+          ? 'سيتم مسح جميع المقررات في الخطة الحالية والمقررات المسجلة والأرشيف، وحذف الملف المرفوع المرتبط بها نهائياً. هل أنت متأكد؟'
+          : state.lang === 'fr'
+            ? 'Tous les cours du plan actuel, du semestre en cours et le fichier associé seront supprimés. Continuer ?'
+            : 'This will remove all courses in your current plan, active semester courses, archive, and its linked uploaded file. Continue?',
+      confirmLabel: dict.clearCurrentPlan,
+      destructive: true,
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          curriculumProfiles: prev.activeCurriculumId
+            ? prev.curriculumProfiles.filter((p) => p.id !== prev.activeCurriculumId)
+            : prev.curriculumProfiles,
+          activeCurriculumId: '',
+          plan: [],
+          activeCourses: [],
+          completedArchive: [],
+          selectedSimCode: '',
+        }));
+        showToast(dict.clearCurrentPlan, 'info');
+      },
+    });
+  };
+
+  const handleDeleteCurriculumProfile = (id: string) => {
+    const target = state.curriculumProfiles.find((p) => p.id === id);
+    const isActive = state.activeCurriculumId === id;
+    setConfirmDialog({
+      title: dict.deleteFileAndCourses,
+      message: isActive
+        ? state.lang === 'ar'
+          ? `سيتم حذف الملف "${target?.sourceFile || target?.university || ''}" ومسح جميع مواده من الموقع بالكامل. هل أنت متأكد؟`
+          : state.lang === 'fr'
+            ? `Le fichier « ${target?.sourceFile || ''} » et tous ses cours chargés seront supprimés. Continuer ?`
+            : `This will delete "${target?.sourceFile || ''}" and wipe all of its imported courses from the app. Continue?`
+        : state.lang === 'ar'
+          ? `هل تريد حذف الملف "${target?.sourceFile || target?.university || ''}" من المكتبة؟`
+          : state.lang === 'fr'
+            ? `Supprimer le fichier « ${target?.sourceFile || ''} » de la bibliothèque ?`
+            : `Delete "${target?.sourceFile || ''}" from your curriculum library?`,
+      confirmLabel: dict.deleteLabel,
+      destructive: true,
+      onConfirm: () => {
+        setState((prev) => {
+          const nextProfiles = prev.curriculumProfiles.filter((p) => p.id !== id);
+          if (prev.activeCurriculumId === id) {
+            return {
+              ...prev,
+              curriculumProfiles: nextProfiles,
+              activeCurriculumId: '',
+              plan: [],
+              activeCourses: [],
+              completedArchive: [],
+              selectedSimCode: '',
+            };
+          }
+          return {
+            ...prev,
+            curriculumProfiles: nextProfiles,
+          };
+        });
+        showToast(dict.deleteFileAndCourses, 'info');
+      },
+    });
   };
 
   const handleSaveUploadedProfile = (profile: CurriculumProfile) => {
@@ -892,21 +964,75 @@ export default function App() {
     }
   };
 
-  const handleClearData = () => {
+  const syncImmediatelyIfSignedIn = async (nextState: AppState) => {
+    if (user && user.emailVerified && cloudLoaded) {
+      skipNextCloudSave.current = true;
+      setSyncing(true);
+      try {
+        await saveUserWorkspace(user, nextState);
+      } catch (err) {
+        console.error('Immediate cloud sync failed:', err);
+      } finally {
+        setSyncing(false);
+      }
+    }
+  };
+
+  const handleDeleteAllFilesAndPlan = () => {
     setConfirmDialog({
-      title: dict.clearLocalData,
+      title: dict.deleteAllFilesPlanBtn,
       message:
         state.lang === 'ar'
-          ? 'سيتم مسح جميع البيانات المحلية والبدء من جديد. هل أنت متأكد؟'
+          ? 'سيتم حذف جميع الملفات المرفوعة (PDF/CSV) وجميع المقررات في الخطة والفصل الحالي والأرشيف من جهازك ومن السحابة نهائياً، مع الإبقاء على إعدادات الجامعة واللغة. هل أنت متأكد؟'
           : state.lang === 'fr'
-            ? 'Toutes les données locales seront effacées. Continuer ?'
-            : 'This will clear all local data and reset your workspace. Continue?',
-      confirmLabel: dict.clearLocalData,
+            ? 'Tous les fichiers importés et tous les cours (plan, semestre en cours, archive) seront supprimés localement et dans le cloud. Continuer ?'
+            : 'All uploaded curriculum files and all courses (plan, current semester, archive) will be wiped locally and in the cloud, while keeping your university settings. Continue?',
+      confirmLabel: dict.deleteLabel,
+      destructive: true,
+      onConfirm: () => {
+        const nextState: AppState = {
+          ...state,
+          curriculumProfiles: [],
+          activeCurriculumId: '',
+          plan: [],
+          activeCourses: [],
+          completedArchive: [],
+          selectedSimCode: '',
+        };
+        setState(nextState);
+        void syncImmediatelyIfSignedIn(nextState);
+        showToast(dict.deleteAllFilesPlanBtn, 'info');
+      },
+    });
+  };
+
+  const handleClearData = () => {
+    setConfirmDialog({
+      title: dict.fullResetBtn,
+      message:
+        state.lang === 'ar'
+          ? 'سيتم حذف كل شيء بالكامل (الملفات المرفوعة، المقررات، المعدل السابق، وإعدادات الجامعة) من جهازك ومن حسابك السحابي للبدء من الصفر. هل أنت متأكد؟'
+          : state.lang === 'fr'
+            ? 'Toutes vos données (fichiers, cours, moyenne précédente et paramètres) seront effacées localement et dans le cloud. Continuer ?'
+            : 'Everything (uploaded files, courses, previous GPA, and university settings) will be wiped locally and in the cloud for a completely fresh start. Continue?',
+      confirmLabel: dict.fullResetBtn,
       destructive: true,
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
-        setState(createInitialState());
-        showToast(dict.clearLocalData, 'info');
+        const fresh: AppState = {
+          ...createInitialState(),
+          lang: state.lang,
+          theme: state.theme,
+          activeCourses: [],
+          plan: [],
+          completedArchive: [],
+          curriculumProfiles: [],
+          activeCurriculumId: '',
+          selectedSimCode: '',
+        };
+        setState(fresh);
+        void syncImmediatelyIfSignedIn(fresh);
+        showToast(dict.fullResetBtn, 'info');
       },
     });
   };
@@ -1142,6 +1268,7 @@ export default function App() {
               onOpenCurriculum={() => setCurriculumOpen(true)}
               onSharePlan={() => void handleSharePlan()}
               onExportCsv={handleExportCsv}
+              onClearPlan={handleClearEntirePlan}
               onEditCourse={(course) => {
                 setEditingPlanCourse(course);
                 setPlanCourseModalOpen(true);
@@ -1216,12 +1343,16 @@ export default function App() {
         key={settingsOpen ? 'settings-open' : 'settings-closed'}
         open={settingsOpen}
         config={state.config}
+        uploadedCount={state.curriculumProfiles.length}
+        planCount={state.plan.length}
         dict={dict}
         onClose={() => setSettingsOpen(false)}
         onSave={(nextConfig) => {
           setState((prev) => ({ ...prev, config: nextConfig }));
           showToast(dict.saveChanges);
         }}
+        onDeleteAllFilesAndPlan={handleDeleteAllFilesAndPlan}
+        onFullReset={handleClearData}
       />
 
       <CurriculumModal
@@ -1233,12 +1364,7 @@ export default function App() {
         onActivateProfile={handleActivateCurriculum}
         onStartBlank={handleStartBlankPlan}
         onSaveUploadedProfile={handleSaveUploadedProfile}
-        onDeleteProfile={(id) =>
-          setState((prev) => ({
-            ...prev,
-            curriculumProfiles: prev.curriculumProfiles.filter((p) => p.id !== id),
-          }))
-        }
+        onDeleteProfile={handleDeleteCurriculumProfile}
       />
 
       <BackupModal

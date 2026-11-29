@@ -68,9 +68,12 @@ export function DashboardView({
     state.plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
   );
 
-  const internshipTarget = Number(state.config.internshipCh) || 75;
+  const internshipTarget = Math.max(0, Number(state.config.internshipCh) || 0);
+  const showInternshipCard = internshipTarget > 0 && internshipTarget <= stats.totalTarget;
   const internPct = Math.min(100, Math.round((stats.completedCh / Math.max(1, internshipTarget)) * 100));
   const internRem = Math.max(0, internshipTarget - stats.completedCh);
+  const completedCount = state.plan.filter((p) => p.status === 'completed').length;
+  const remainingCount = state.plan.filter((p) => p.status !== 'completed').length;
   const absenceLimit = Number(state.config.absenceLimit) || 25;
   const minSafeAtt = Math.max(0, 100 - absenceLimit);
 
@@ -270,51 +273,85 @@ export function DashboardView({
           </div>
         </section>
 
-        {/* Internship / Capstone Eligibility Card */}
-        <section className="lg:col-span-3 bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#86868B]">
-                {dict.internshipTracker}
-              </p>
-              <Briefcase className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+        {/* Adaptive 3rd Hero Card: Internship Milestone (when applicable) OR Universal Courses Summary */}
+        {showInternshipCard ? (
+          <section className="lg:col-span-3 bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                  {dict.internshipTracker}
+                </p>
+                <Briefcase className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+              </div>
+              <div className="mt-3 flex items-baseline gap-1.5">
+                <span className="text-2xl font-black font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {internPct}%
+                </span>
+                <span className="text-xs text-[#86868B] font-mono">
+                  ({stats.completedCh}/{internshipTarget})
+                </span>
+              </div>
+              <div className="mt-3 h-2 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    internRem === 0
+                      ? 'bg-[#248A3D] dark:bg-[#30D158]'
+                      : 'bg-[#0071E3] dark:bg-[#2997FF]'
+                  }`}
+                  style={{ width: `${internPct}%` }}
+                />
+              </div>
             </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-2xl font-black font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {internPct}%
-              </span>
-              <span className="text-xs text-[#86868B] font-mono">
-                ({stats.completedCh}/{internshipTarget})
-              </span>
-            </div>
-            <div className="mt-3 h-2 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  internRem === 0
-                    ? 'bg-[#248A3D] dark:bg-[#30D158]'
-                    : 'bg-[#0071E3] dark:bg-[#2997FF]'
-                }`}
-                style={{ width: `${internPct}%` }}
-              />
-            </div>
-          </div>
 
-          <div className="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            {internRem === 0 ? (
-              <p className="text-xs font-bold text-[#248A3D] dark:text-[#30D158] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{dict.internshipReady}</span>
-              </p>
-            ) : (
-              <p className="text-xs font-medium text-[#6E6E73] dark:text-[#86868B]">
+            <div className="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+              {internRem === 0 ? (
+                <p className="text-xs font-bold text-[#248A3D] dark:text-[#30D158] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{dict.internshipReady}</span>
+                </p>
+              ) : (
+                <p className="text-xs font-medium text-[#6E6E73] dark:text-[#86868B]">
+                  <span className="font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {internRem}
+                  </span>{' '}
+                  {dict.internshipRemaining}
+                </p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="lg:col-span-3 bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                  {dict.coursesOverviewTitle}
+                </p>
+                <CheckCircle2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+              </div>
+              <div className="mt-3 flex items-baseline gap-1.5">
+                <span className="text-3xl font-black font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {state.plan.length}
+                </span>
+                <span className="text-xs text-[#86868B]">{dict.coursesWord}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[#6E6E73] dark:text-[#86868B]">{dict.completedCoursesLbl}</span>
+                <span className="font-bold font-mono text-[#248A3D] dark:text-[#30D158]">
+                  {completedCount}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#6E6E73] dark:text-[#86868B]">{dict.remainingCoursesLbl}</span>
                 <span className="font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">
-                  {internRem}
-                </span>{' '}
-                {dict.internshipRemaining}
-              </p>
-            )}
-          </div>
-        </section>
+                  {remainingCount}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Active Courses Section */}
@@ -508,26 +545,28 @@ export function DashboardView({
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                    <label className="inline-flex items-center gap-2 text-xs text-[#6E6E73] dark:text-[#86868B] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(course.pendingExcuse)}
-                        onChange={(e) => onToggleExcuse(course.code, e.target.checked)}
-                        className="rounded accent-[#0071E3]"
-                      />
-                      <span>{dict.excuseFlagLabel}</span>
-                    </label>
-                    {course.pendingExcuse && (
-                      <input
-                        type="text"
-                        value={course.excuseNote || ''}
-                        onChange={(e) => onUpdateExcuseNote(course.code, e.target.value)}
-                        placeholder={dict.excuseNotePlaceholder}
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
-                      />
-                    )}
-                  </div>
+                  {(att < 100 || course.pendingExcuse) && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                      <label className="inline-flex items-center gap-2 text-xs text-[#6E6E73] dark:text-[#86868B] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(course.pendingExcuse)}
+                          onChange={(e) => onToggleExcuse(course.code, e.target.checked)}
+                          className="rounded accent-[#0071E3]"
+                        />
+                        <span>{dict.excuseFlagLabel}</span>
+                      </label>
+                      {course.pendingExcuse && (
+                        <input
+                          type="text"
+                          value={course.excuseNote || ''}
+                          onChange={(e) => onUpdateExcuseNote(course.code, e.target.value)}
+                          placeholder={dict.excuseNotePlaceholder}
+                          className="flex-1 px-3 py-1.5 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

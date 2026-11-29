@@ -186,6 +186,19 @@ export const ar = {
   presetTwoMids: 'ميدتيرمين (20 + 20 + 20 أعمال + 40 فاينل)',
   presetUniv: 'توزيع جامعي (5 كويز + 30 ميد + 15 أعمال + 10 مشروع + 40 فاينل)',
   presetCustom: 'توزيع مخصص',
+  clearCurrentPlan: 'مسح الخطة بالكامل',
+  deleteFileAndCourses: 'حذف الملف وجميع مواده',
+  discardFile: 'إلغاء الملف',
+  extractedPreview: 'معاينة المقررات المستخرجة قبل الاعتماد',
+  dangerZoneTitle: 'إدارة وحذف البيانات والملفات',
+  dangerZoneSub: 'احذف جميع الملفات المرفوعة والمقررات من كل الأماكن (محلياً وسحابياً)',
+  deleteAllFilesPlanBtn: 'حذف جميع الملفات والخطة الحالية',
+  fullResetBtn: 'إعادة ضبط الموقع بالكامل',
+  internshipOptionalHint: 'ضع 0 لإخفاء متتبع التدريب (مناسب لبرامج الماجستير)',
+  coursesOverviewTitle: 'ملخص المقررات',
+  totalCoursesLbl: 'إجمالي المقررات',
+  completedCoursesLbl: 'مقررات منجزة',
+  remainingCoursesLbl: 'مقررات متبقية',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

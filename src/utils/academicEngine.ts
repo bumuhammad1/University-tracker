@@ -343,6 +343,149 @@ export function normalizeDigits(value: string): string {
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
 }
 
+export function cleanArabicPdfText(input: string): string {
+  let s = String(input || '').normalize('NFKC');
+  // Normalize common MS Word Arabic PDF reversed ligatures
+  s = s
+    .replace(/\u200c|\u200d|\u200e|\u200f|\ufeff/g, '')
+    .replace(/اإل/g, 'الإ')
+    .replace(/األ/g, 'الأ')
+    .replace(/اآل/g, 'الآ')
+    .replace(/اال/g, 'الا')
+    .replace(/(^|\s)امل(?=[ء-ي])/g, '$1الم')
+    .replace(/(^|\s)ال\s*يوجد(?=\s|$)/g, '$1لا يوجد')
+    .replace(/العالمة/g, 'العلامة')
+    .replace(/اإلعالن|الإعالن|اعالن/g, 'الإعلان')
+    .replace(/عالقات/g, 'علاقات')
+    .replace(/تحليالت/g, 'تحليلات')
+    .replace(/اتصاالت/g, 'اتصالات')
+    .replace(/مجاالت/g, 'مجالات')
+    .replace(/إعالم/g, 'إعلام')
+    .replace(/إسالم/g, 'إسلام')
+    .replace(/سالمة/g, 'سلامة')
+    .replace(/إدراة/g, 'إدارة')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+interface PdfTextToken {
+  str: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function reconstructPdfRowsFromItems(
+  rawItems: ReadonlyArray<{ str?: string; transform?: number[]; width?: number; height?: number }>
+): string {
+  const tokens: PdfTextToken[] = [];
+  for (const item of rawItems) {
+    if (!item || typeof item.str !== 'string') continue;
+    const str = item.str.replace(/\s+/g, ' ').trim();
+    if (!str) continue;
+    const tr = item.transform || [1, 0, 0, 1, 0, 0];
+    const x = Number(tr[4]) || 0;
+    const y = Number(tr[5]) || 0;
+    const h = Math.max(6, Math.abs(Number(item.height) || Number(tr[3]) || 10));
+    const w = Math.max(0, Math.abs(Number(item.width) || str.length * h * 0.45));
+    tokens.push({ str, x, y, w, h });
+  }
+
+  if (tokens.length === 0) return '';
+
+  // 1. Cluster tokens into visual horizontal rows by Y coordinate
+  tokens.sort((a, b) => b.y - a.y || a.x - b.x);
+  const rows: { y: number; h: number; items: PdfTextToken[] }[] = [];
+
+  for (const tok of tokens) {
+    let matched = rows.find((r) => Math.abs(r.y - tok.y) <= Math.max(4.5, r.h * 0.48));
+    if (!matched) {
+      matched = { y: tok.y, h: tok.h, items: [] };
+      rows.push(matched);
+    }
+    matched.items.push(tok);
+  }
+
+  const outputLines: string[] = [];
+
+  for (const row of rows) {
+    // 2. Group adjacent tokens into visual cells based on horizontal X gap
+    const ltrItems = [...row.items].sort((a, b) => a.x - b.x);
+    const cells: { minX: number; maxX: number; items: PdfTextToken[] }[] = [];
+
+    for (const tok of ltrItems) {
+      const tokEnd = tok.x + tok.w;
+      const prevCell = cells[cells.length - 1];
+      if (!prevCell) {
+        cells.push({ minX: tok.x, maxX: tokEnd, items: [tok] });
+      } else {
+        const gap = tok.x - prevCell.maxX;
+        const cellGapThreshold = Math.max(11, row.h * 1.15);
+        if (gap > cellGapThreshold) {
+          cells.push({ minX: tok.x, maxX: tokEnd, items: [tok] });
+        } else {
+          prevCell.items.push(tok);
+          prevCell.maxX = Math.max(prevCell.maxX, tokEnd);
+        }
+      }
+    }
+
+    const rowHasArabic = row.items.some((it) => /[\u0600-\u06FF]/.test(it.str));
+
+    // Order cells in visual reading direction (RTL for Arabic pages, LTR for Latin pages)
+    const orderedCells = rowHasArabic
+      ? [...cells].sort((a, b) => b.maxX - a.maxX)
+      : [...cells].sort((a, b) => a.minX - b.minX);
+
+    const cellStrings: string[] = [];
+
+    for (const cell of orderedCells) {
+      const cellHasArabic = cell.items.some((it) => /[\u0600-\u06FF]/.test(it.str));
+      let joined = '';
+
+      if (cellHasArabic) {
+        // Right-to-left within Arabic cell; split glyphs inside a word have gap <= 0.9pt while word spaces are ~2pt+
+        const rtl = [...cell.items].sort((a, b) => b.x - a.x);
+        for (let i = 0; i < rtl.length; i++) {
+          const curr = rtl[i];
+          if (i === 0) {
+            joined = curr.str;
+          } else {
+            const prev = rtl[i - 1];
+            const gap = prev.x - (curr.x + curr.w);
+            joined += gap <= 0.9 ? curr.str : ' ' + curr.str;
+          }
+        }
+        joined = cleanArabicPdfText(joined);
+      } else {
+        // Left-to-right within Latin/number cell; glue split course codes like "DMRK 60" + "5"
+        const ltr = [...cell.items].sort((a, b) => a.x - b.x);
+        for (let i = 0; i < ltr.length; i++) {
+          const curr = ltr[i];
+          if (i === 0) {
+            joined = curr.str;
+          } else {
+            const prev = ltr[i - 1];
+            const gap = curr.x - (prev.x + prev.w);
+            joined += gap <= 1.2 ? curr.str : ' ' + curr.str;
+          }
+        }
+        joined = joined.replace(/\s+/g, ' ').trim();
+      }
+
+      if (joined) cellStrings.push(joined);
+    }
+
+    if (cellStrings.length > 0) {
+      outputLines.push(cellStrings.join('\t'));
+    }
+  }
+
+  return outputLines.join('\n');
+}
+
 export async function extractCurriculumFileText(file: File): Promise<string> {
   if (!file.name.toLowerCase().endsWith('.pdf')) {
     return await file.text();
@@ -355,80 +498,309 @@ export async function extractCurriculumFileText(file: File): Promise<string> {
 
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-  let text = '';
+  const pageTexts: string[] = [];
   for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
     const page = await pdf.getPage(pageNo);
     const content = await page.getTextContent();
-    text +=
-      content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .join(' ') + '\n';
+    const reconstructed = reconstructPdfRowsFromItems(
+      content.items as ReadonlyArray<{
+        str?: string;
+        transform?: number[];
+        width?: number;
+        height?: number;
+      }>
+    );
+    if (reconstructed) pageTexts.push(reconstructed);
   }
-  return text;
+  return pageTexts.join('\n');
+}
+
+const EXACT_CODE_RE = /^([A-Za-zÀ-ÿ]{2,8})[\s-]?(\d{3,4}[A-Za-z]?)$/;
+const INLINE_CODE_RE = /\b([A-Za-zÀ-ÿ]{2,8})[\s-]?(\d{3,4}[A-Za-z]?)\b/g;
+
+function formatCourseCode(raw: string): string | null {
+  const m = raw.trim().match(EXACT_CODE_RE);
+  if (!m) return null;
+  const prefix = m[1].toUpperCase();
+  if (/^(PDF|HTTP|HTTPS|PAGE|TABLE|YEAR|TERM|SEM|CH|CR|NA)$/.test(prefix)) return null;
+  return `${prefix} ${m[2].toUpperCase()}`;
+}
+
+function isNonTitleCell(cell: string): boolean {
+  const t = cell.trim();
+  if (!t) return true;
+  if (/^\d+(\.\d+)?$/.test(t)) return true;
+  if (/^(na|n\/a|none|nil|-+|—+|لا\s*يوجد|لايوجد|بدون|aucun|néant)$/i.test(t)) return true;
+  if (
+    /^(متطلب\s*(اجباري|إجباري|اختياري|إلزامي|جامعة|كلية|تخصص)|اجباري|إجباري|اختياري|إلزامي|mandatory|required|core|elective|compulsory|obligatoire|optionnel|option)$/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+  if (/^(elective\s*course|مقرر\s*اختياري)$/i.test(t)) return true;
+  return false;
+}
+
+function detectCategoryFromText(text: string): PlanCourse['cat'] | null {
+  const lower = text.toLowerCase();
+  if (/اختياري|اختيارية|elective|optionnel|\boption\b/.test(lower)) return 'elective';
+  if (/متطلبات?\s*الجامعة|university\s*req|tronc\s*commun|مشترك/.test(lower)) return 'university';
+  if (/متطلبات?\s*الكلية|college\s*req|faculty|faculté/.test(lower)) return 'college';
+  if (/اجباري|إجباري|إلزامي|تخصص|mandatory|required|compulsory|core|major|obligatoire/.test(lower)) {
+    return 'major';
+  }
+  return null;
+}
+
+interface ParsedCourseCandidate extends PlanCourse {
+  _richness: number;
+}
+
+function parseCellsRow(
+  cells: string[],
+  sectionCat: PlanCourse['cat']
+): ParsedCourseCandidate[] {
+  const results: ParsedCourseCandidate[] = [];
+  let current: {
+    code: string;
+    nameParts: string[];
+    ch: number | null;
+    cat: PlanCourse['cat'] | null;
+    prereqs: string[];
+    hasExplicitType: boolean;
+    sawMetadata: boolean;
+  } | null = null;
+
+  const flush = () => {
+    if (!current) return;
+    const cleanName = cleanArabicPdfText(current.nameParts.join(' '))
+      .replace(/[|:؛،-]+$/g, '')
+      .trim()
+      .slice(0, 120);
+    if (!cleanName || cleanName.length < 2) {
+      current = null;
+      return;
+    }
+    const richness =
+      (current.hasExplicitType ? 4 : 0) +
+      (current.prereqs.length > 0 ? 4 : 0) +
+      (current.sawMetadata ? 2 : 0) +
+      (current.ch !== null ? 1 : 0);
+
+    results.push({
+      code: current.code,
+      name: cleanName,
+      ch: current.ch ?? 3,
+      cat: current.cat || sectionCat,
+      prereqs: Array.from(new Set(current.prereqs)),
+      status: 'remaining',
+      term: '',
+      _richness: richness,
+    });
+    current = null;
+  };
+
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cleanArabicPdfText(cells[i]);
+    if (!cell) continue;
+
+    // Check if cell is a standalone course code
+    const exactCode = formatCourseCode(cell);
+    if (exactCode) {
+      const nextCell = i + 1 < cells.length ? cleanArabicPdfText(cells[i + 1]) : '';
+      const nextLooksLikeTitle = Boolean(nextCell) && !isNonTitleCell(nextCell) && !formatCourseCode(nextCell);
+
+      // If we already collected name + credits/metadata and next cell isn't a new title, this code is a prerequisite!
+      if (
+        current &&
+        current.nameParts.length > 0 &&
+        (current.ch !== null || current.sawMetadata) &&
+        !nextLooksLikeTitle
+      ) {
+        if (normalizeCodeKey(exactCode) !== normalizeCodeKey(current.code)) {
+          current.prereqs.push(exactCode);
+        }
+        continue;
+      }
+
+      // Otherwise start a new course entry
+      flush();
+      current = {
+        code: exactCode,
+        nameParts: [],
+        ch: null,
+        cat: null,
+        prereqs: [],
+        hasExplicitType: false,
+        sawMetadata: false,
+      };
+      continue;
+    }
+
+    // Check if cell starts with a course code followed by a title in the same cell (e.g. "CS 101 Intro to CS")
+    const leadingMatch = cell.match(/^([A-Za-zÀ-ÿ]{2,8}[\s-]?\d{3,4}[A-Za-z]?)\s+(.+)$/);
+    if (leadingMatch) {
+      const leadCode = formatCourseCode(leadingMatch[1]);
+      if (leadCode) {
+        flush();
+        const rest = leadingMatch[2].trim();
+        current = {
+          code: leadCode,
+          nameParts: isNonTitleCell(rest) ? [] : [rest],
+          ch: null,
+          cat: null,
+          prereqs: [],
+          hasExplicitType: false,
+          sawMetadata: false,
+        };
+        continue;
+      }
+    }
+
+    if (!current) continue;
+
+    // Classify remaining cells belonging to current course
+    if (/^(na|n\/a|none|nil|-+|—+|لا\s*يوجد|لايوجد|بدون|aucun|néant)$/i.test(cell)) {
+      current.sawMetadata = true;
+      continue;
+    }
+
+    // Standalone number -> first small number (1..12) is credit hours, subsequent (e.g. 45 contact hours) are metadata
+    if (/^\d+(\.\d+)?$/.test(cell)) {
+      const num = Number(cell);
+      if (current.ch === null && num >= 1 && num <= 12) {
+        current.ch = Math.round(num);
+      } else {
+        current.sawMetadata = true;
+      }
+      continue;
+    }
+
+    // Side-by-side placeholder slot (e.g. "مقرر اختياري" / "Elective Course" in adjacent semester column)
+    if (/^(elective\s*course|مقرر\s*اختياري)$/i.test(cell)) {
+      if (current.nameParts.length > 0 && current.ch !== null) {
+        flush();
+      }
+      continue;
+    }
+
+    // Check if cell is a course-type column (e.g. "متطلب اجباري", "متطلب اختياري", "Core", "Elective")
+    if (isNonTitleCell(cell)) {
+      const detected = detectCategoryFromText(cell);
+      if (detected) {
+        current.cat = detected;
+        current.hasExplicitType = true;
+      }
+      current.sawMetadata = true;
+      continue;
+    }
+
+    // Check if cell explicitly lists prerequisites like "Prerequisite: CS 101, MATH 101"
+    if (/^(متطلب|prerequisite|pre-?req|prérequis)/i.test(cell)) {
+      const prMatches = [...cell.matchAll(INLINE_CODE_RE)];
+      for (const m of prMatches) {
+        const prCode = formatCourseCode(`${m[1]} ${m[2]}`);
+        if (prCode && normalizeCodeKey(prCode) !== normalizeCodeKey(current.code)) {
+          current.prereqs.push(prCode);
+        }
+      }
+      current.sawMetadata = true;
+      continue;
+    }
+
+    // If we haven't hit metadata/credits yet, this cell is part of the course title
+    if (current.ch === null && !current.sawMetadata && current.nameParts.length < 2) {
+      current.nameParts.push(cell);
+    }
+  }
+
+  flush();
+  return results;
 }
 
 export function parseCurriculumText(raw: string): PlanCourse[] {
   const text = normalizeDigits(raw).replace(/\r/g, '');
   const lines = text
     .split(/\n+/)
-    .map((x) => x.replace(/\s+/g, ' ').trim())
+    .map((x) => x.trim())
     .filter(Boolean);
 
-  const courses: PlanCourse[] = [];
-  const codeRe = /\b([A-Za-zÀ-ÿ]{2,7}[\s-]?\d{3,4})\b/gi;
+  let sectionCat: PlanCourse['cat'] = 'major';
+  const byKey = new Map<string, ParsedCourseCandidate>();
 
   for (const line of lines) {
-    const matches = [...line.matchAll(codeRe)];
-    for (let idx = 0; idx < matches.length; idx++) {
-      const match = matches[idx];
-      const code = match[1].replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
-      if (/^(PDF|HTTP|PAGE|TABLE)\b/i.test(code)) continue;
+    const cleanedLine = cleanArabicPdfText(line);
 
-      const start = (match.index || 0) + match[0].length;
-      const end = idx + 1 < matches.length ? matches[idx + 1].index || line.length : line.length;
-      const segment = line
-        .slice(start, end)
-        .replace(/[|:؛،,-]+/g, ' ')
-        .trim();
+    // Skip pure summary / header lines
+    if (
+      /^(العدد\s*الإجمالي|المجموع|إجمالي\s*الساعات|total\s*credits|رقم\s*المقرر|اسم\s*المقرر|course\s*code|code\s*du\s*cours)/i.test(
+        cleanedLine
+      )
+    ) {
+      continue;
+    }
 
-      const creditsMatch = segment.match(/(?:^|\s)([1-9]|1[0-2])(?:\s|$)/);
-      const credits = creditsMatch ? Number(creditsMatch[1]) : 3;
-      let name = segment
-        .replace(creditsMatch ? creditsMatch[0] : '', ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    // Split into structured cells if tabs, pipes, or CSV commas exist
+    let cells: string[];
+    if (line.includes('\t')) {
+      cells = line.split('\t').map((c) => c.trim()).filter(Boolean);
+    } else if (line.includes('|')) {
+      cells = line.split('|').map((c) => c.trim()).filter(Boolean);
+    } else if ((line.match(/,/g) || []).length >= 2) {
+      cells = line
+        .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+        .map((c) => c.replace(/^"|"$/g, '').trim())
+        .filter(Boolean);
+    } else {
+      // Single-line free text: check if it's a section heading first
+      const hasAnyCode = INLINE_CODE_RE.test(cleanedLine);
+      INLINE_CODE_RE.lastIndex = 0;
+      if (!hasAnyCode) {
+        const secCat = detectCategoryFromText(cleanedLine);
+        if (secCat) sectionCat = secCat;
+        continue;
+      }
+      cells = [cleanedLine];
+    }
 
-      if (!name || name.length < 2) name = code;
+    // If structured row has no course codes at all, check if it's a section banner (e.g. "المتطلبات الاختيارية")
+    const rowHasCode = cells.some((c) => {
+      INLINE_CODE_RE.lastIndex = 0;
+      return INLINE_CODE_RE.test(c);
+    });
+    if (!rowHasCode) {
+      const secCat = detectCategoryFromText(cells.join(' '));
+      if (secCat) sectionCat = secCat;
+      continue;
+    }
 
-      const lower = segment.toLowerCase();
-      const isElective = /elective|option|اختياري|اختيارية/.test(lower);
-      const isShared = /مشترك|university requirement|tronc commun|متطلبات الجامعة/.test(lower);
-      const isCollege = /college requirement|faculté|متطلبات الكلية/.test(lower);
-      const prereqMatch = segment.match(
-        /(?:متطلب(?:ات)? السابق|prerequisite|pre-?req|prérequis)\s*[:：-]?\s*([A-Za-zÀ-ÿ]{2,7}\s?\d{3,4})/i
-      );
-
-      courses.push({
-        code,
-        name,
-        ch: Math.min(12, Math.max(1, credits)),
-        cat: isElective ? 'elective' : isShared ? 'university' : isCollege ? 'college' : 'major',
-        prereqs: prereqMatch ? [prereqMatch[1].trim()] : [],
-        status: 'remaining',
-        term: '',
-      });
+    const rowCourses = parseCellsRow(cells, sectionCat);
+    for (const candidate of rowCourses) {
+      const key = normalizeCodeKey(candidate.code);
+      const existing = byKey.get(key);
+      if (!existing) {
+        byKey.set(key, candidate);
+      } else if (candidate._richness >= existing._richness) {
+        byKey.set(key, {
+          ...candidate,
+          name:
+            candidate.name.length >= existing.name.length || existing.name === existing.code
+              ? candidate.name
+              : existing.name,
+          prereqs:
+            candidate.prereqs.length > 0 ? candidate.prereqs : existing.prereqs,
+        });
+      } else {
+        // Merge any newly discovered prereqs into existing richer entry
+        if (candidate.prereqs.length > 0 && existing.prereqs.length === 0) {
+          existing.prereqs = candidate.prereqs;
+        }
+      }
     }
   }
 
-  const unique: PlanCourse[] = [];
-  const seen = new Set<string>();
-  for (const course of courses) {
-    const k = normalizeCodeKey(course.code);
-    if (!seen.has(k)) {
-      seen.add(k);
-      unique.push(course);
-    }
-  }
+  const unique: PlanCourse[] = Array.from(byKey.values()).map(({ _richness: _, ...course }) => course);
   return recalculateGatewayUnlocks(unique);
 }
 

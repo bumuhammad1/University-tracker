@@ -653,19 +653,27 @@ export function BulkImportModal({
   );
 }
 
-/* 5. Clean Settings Modal — ONLY University, Grading Scale & Policy Settings! */
+/* 5. Clean Settings Modal — University, Grading Scale, Policy & Full Data Deletion */
 export function SettingsModal({
   open,
   config,
+  uploadedCount,
+  planCount,
   dict,
   onClose,
   onSave,
+  onDeleteAllFilesAndPlan,
+  onFullReset,
 }: {
   open: boolean;
   config: UniversityConfig;
+  uploadedCount: number;
+  planCount: number;
   dict: LocaleDict;
   onClose: () => void;
   onSave: (next: UniversityConfig) => void;
+  onDeleteAllFilesAndPlan: () => void;
+  onFullReset: () => void;
 }) {
   const [draft, setDraft] = useState<UniversityConfig>(config);
 
@@ -755,6 +763,7 @@ export function SettingsModal({
             onChange={(v) => setDraft({ ...draft, internshipCh: Math.round(v) })}
             className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
           />
+          <p className="text-[10px] text-[#86868B] mt-1">{dict.internshipOptionalHint}</p>
         </div>
 
         <div className="sm:col-span-2">
@@ -771,6 +780,7 @@ export function SettingsModal({
         </div>
       </div>
 
+      {/* Save Settings Row */}
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
@@ -789,6 +799,45 @@ export function SettingsModal({
         >
           {dict.saveChanges}
         </button>
+      </div>
+
+      {/* Danger Zone: Delete Uploaded Files & Plan / Full Factory Reset */}
+      <div className="pt-4 mt-2 border-t border-black/[0.08] dark:border-white/[0.1] space-y-2.5">
+        <div>
+          <h4 className="text-xs font-extrabold text-[#D70015] dark:text-[#FF453A]">
+            {dict.dangerZoneTitle}
+          </h4>
+          <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+            {dict.dangerZoneSub}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={uploadedCount === 0 && planCount === 0}
+            onClick={() => {
+              onClose();
+              onDeleteAllFilesAndPlan();
+            }}
+            className="py-2.5 px-3.5 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 disabled:opacity-40 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{dict.deleteAllFilesPlanBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onFullReset();
+            }}
+            className="py-2.5 px-3.5 rounded-xl bg-[#D70015] hover:bg-[#B80012] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{dict.fullResetBtn}</span>
+          </button>
+        </div>
       </div>
     </ModalShell>
   );
@@ -822,6 +871,13 @@ export function CurriculumModal({
   const [sourceFile, setSourceFile] = useState('');
   const [parsing, setParsing] = useState(false);
 
+  const resetUpload = () => {
+    setParsedCourses([]);
+    setUniversity('');
+    setMajor('');
+    setSourceFile('');
+  };
+
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setParsing(true);
@@ -847,10 +903,7 @@ export function CurriculumModal({
       courses: parsedCourses,
     };
     onSaveUploadedProfile(profile);
-    setParsedCourses([]);
-    setUniversity('');
-    setMajor('');
-    setSourceFile('');
+    resetUpload();
     onClose();
   };
 
@@ -876,13 +929,16 @@ export function CurriculumModal({
               type="file"
               accept=".pdf,.csv,.txt"
               className="hidden"
-              onChange={(e) => void handleFile(e.target.files?.[0])}
+              onChange={(e) => {
+                void handleFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
             />
           </label>
         </div>
 
         {parsedCourses.length > 0 && (
-          <div className="space-y-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="space-y-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
                 type="text"
@@ -899,10 +955,61 @@ export function CurriculumModal({
                 className="px-3 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#248A3D] dark:text-[#30D158]">
-                ✓ {parsedCourses.length} {dict.coursesWord} ({sourceFile})
-              </span>
+
+            {/* Interactive Extracted Courses Preview */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#6E6E73] dark:text-[#86868B]">
+                <span>{dict.extractedPreview}</span>
+                <span className="font-mono text-[#248A3D] dark:text-[#30D158]">
+                  ✓ {parsedCourses.length} {dict.coursesWord}
+                </span>
+              </div>
+              <div className="max-h-48 overflow-y-auto rounded-xl bg-white dark:bg-[#161617] border border-black/[0.07] dark:border-white/[0.08] divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                {parsedCourses.map((c, idx) => (
+                  <div
+                    key={c.code + idx}
+                    className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span className="font-mono font-bold text-[#0071E3] dark:text-[#2997FF] shrink-0">
+                        {c.code}
+                      </span>
+                      <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                        {c.name}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#86868B] shrink-0">
+                        ({c.ch} {dict.chShort})
+                      </span>
+                      {c.prereqs.length > 0 && (
+                        <span className="font-mono text-[10px] text-[#B25000] dark:text-[#FF9F0A] shrink-0">
+                          [{c.prereqs.join(', ')}]
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setParsedCourses((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="p-1 rounded-md text-[#86868B] hover:text-[#D70015] dark:hover:text-[#FF453A] shrink-0"
+                      aria-label="Remove course"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={resetUpload}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{dict.discardFile}</span>
+              </button>
               <button
                 type="button"
                 onClick={confirmUpload}
@@ -942,8 +1049,8 @@ export function CurriculumModal({
                   <div className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                     {p.university} — {p.major}
                   </div>
-                  <div className="text-[11px] font-mono text-[#86868B]">
-                    {p.courses.length} {dict.coursesWord}
+                  <div className="text-[11px] font-mono text-[#86868B] truncate">
+                    {p.courses.length} {dict.coursesWord} · {p.sourceFile}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -967,9 +1074,11 @@ export function CurriculumModal({
                   <button
                     type="button"
                     onClick={() => onDeleteProfile(p.id)}
-                    className="p-1.5 rounded-lg text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10"
+                    title={dict.deleteFileAndCourses}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-[11px] font-bold"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{dict.deleteLabel}</span>
                   </button>
                 </div>
               </div>

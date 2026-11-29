@@ -34,6 +34,7 @@ interface DegreePlanViewProps {
   onOpenCurriculum: () => void;
   onSharePlan: () => void;
   onExportCsv: () => void;
+  onClearPlan: () => void;
   onEditCourse: (course: PlanCourse) => void;
   onDeleteCourse: (code: string) => void;
   onChangeCourseStatus: (code: string, status: CourseStatus) => void;
@@ -49,6 +50,7 @@ export function DegreePlanView({
   onOpenCurriculum,
   onSharePlan,
   onExportCsv,
+  onClearPlan,
   onEditCourse,
   onDeleteCourse,
   onChangeCourseStatus,
@@ -171,6 +173,16 @@ export function DegreePlanView({
               <Download className="w-3.5 h-3.5" />
               <span>CSV</span>
             </button>
+            {state.plan.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearPlan}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 text-[#D70015] dark:text-[#FF453A] text-xs font-bold transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{dict.clearCurrentPlan}</span>
+              </button>
+            )}
           </div>
 
           <div className="inline-flex p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">

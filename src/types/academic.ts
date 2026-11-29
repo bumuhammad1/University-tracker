@@ -91,14 +91,20 @@ export interface AcademicProgram {
   createdAt: string;
 }
 
+export type DegreeLevel = 'bachelor' | 'master' | 'diploma';
+
 export interface UniversityConfig {
   universityName: string;
   collegeName: string;
   majorName: string;
+  degreeLevel: DegreeLevel;
   totalCh: number;
   scale: GradingScale;
+  internshipEnabled: boolean;
   internshipCh: number;
   absenceLimit: number;
+  universityDomain: string;
+  universityLogo: string;
 }
 
 export interface AppState {

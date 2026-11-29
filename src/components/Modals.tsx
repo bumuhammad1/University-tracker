@@ -7,7 +7,11 @@ import {
   FilePlus2,
   FileSpreadsheet,
   FolderOpen,
+  Globe,
+  ImagePlus,
+  Loader2,
   Plus,
+  Search,
   Settings,
   Trash2,
   Upload,
@@ -23,6 +27,7 @@ import type {
   ConfirmModalState,
   CourseCategory,
   CurriculumProfile,
+  DegreeLevel,
   GradingScale,
   PlanCourse,
   UniversityConfig,
@@ -31,6 +36,14 @@ import {
   extractCurriculumFileText,
   parseCurriculumText,
 } from '../utils/academicEngine';
+import {
+  cleanDomainInput,
+  findKnownUniversityDomain,
+  getFaviconLogoUrl,
+  resizeLogoFileToDataUrl,
+  resolveUniversityLogo,
+} from '../utils/universityLogo';
+import { UniversityLogoBadge } from './BrandElements';
 import { FreeNumberInput } from './FreeNumberInput';
 
 function ModalShell({
@@ -653,29 +666,124 @@ export function BulkImportModal({
   );
 }
 
-/* 5. Clean Settings Modal — University, Grading Scale, Policy & Full Data Deletion */
+export type SettingsTab = 'identity' | 'features' | 'data';
+
+/* 5. Organized 3-Tab Settings Modal — Identity & Logo, Features & Policy, Data & Backup */
 export function SettingsModal({
   open,
+  initialTab = 'identity',
   config,
   uploadedCount,
   planCount,
+  lastBackupAt,
   dict,
   onClose,
   onSave,
+  onExportJson,
+  onImportJson,
+  onExportCsv,
   onDeleteAllFilesAndPlan,
   onFullReset,
 }: {
   open: boolean;
+  initialTab?: SettingsTab;
   config: UniversityConfig;
   uploadedCount: number;
   planCount: number;
+  lastBackupAt: string | null;
   dict: LocaleDict;
   onClose: () => void;
   onSave: (next: UniversityConfig) => void;
+  onExportJson: () => void;
+  onImportJson: (file: File) => void;
+  onExportCsv: () => void;
   onDeleteAllFilesAndPlan: () => void;
   onFullReset: () => void;
 }) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [draft, setDraft] = useState<UniversityConfig>(config);
+  const [fetchingLogo, setFetchingLogo] = useState(false);
+  const [logoStatus, setLogoStatus] = useState<'idle' | 'found' | 'not_found'>('idle');
+
+  const handleUniversityNameChange = (val: string) => {
+    const knownDomain = findKnownUniversityDomain(val);
+    const hasManualUploadedLogo = draft.universityLogo.startsWith('data:image/');
+    if (knownDomain && !hasManualUploadedLogo) {
+      setDraft({
+        ...draft,
+        universityName: val,
+        universityDomain: knownDomain,
+        universityLogo: getFaviconLogoUrl(knownDomain),
+      });
+      setLogoStatus('found');
+    } else {
+      setDraft({ ...draft, universityName: val });
+      setLogoStatus('idle');
+    }
+  };
+
+  const handleDomainChange = (val: string) => {
+    const cleaned = cleanDomainInput(val);
+    if (cleaned) {
+      setDraft({
+        ...draft,
+        universityDomain: val,
+        universityLogo: getFaviconLogoUrl(cleaned),
+      });
+      setLogoStatus('found');
+    } else {
+      setDraft({ ...draft, universityDomain: val });
+    }
+  };
+
+  const handleAutoFetchLogo = async () => {
+    if (!draft.universityName.trim() && !draft.universityDomain.trim()) return;
+    setFetchingLogo(true);
+    setLogoStatus('idle');
+    try {
+      const resolved = await resolveUniversityLogo(draft.universityName, draft.universityDomain);
+      if (resolved) {
+        setDraft((prev) => ({
+          ...prev,
+          universityDomain: resolved.domain || prev.universityDomain,
+          universityLogo: resolved.logoUrl,
+        }));
+        setLogoStatus('found');
+      } else {
+        setLogoStatus('not_found');
+      }
+    } finally {
+      setFetchingLogo(false);
+    }
+  };
+
+  const handleLogoFileUpload = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const dataUrl = await resizeLogoFileToDataUrl(file);
+      setDraft((prev) => ({ ...prev, universityLogo: dataUrl }));
+      setLogoStatus('found');
+    } catch {
+      setLogoStatus('not_found');
+    }
+  };
+
+  const handleDegreeLevelChange = (level: DegreeLevel) => {
+    setDraft((prev) => ({
+      ...prev,
+      degreeLevel: level,
+      internshipEnabled: level === 'bachelor' ? true : false,
+      internshipCh: level === 'bachelor' ? (prev.internshipCh > 0 ? prev.internshipCh : 75) : prev.internshipCh,
+    }));
+  };
+
+  const safeAttFloor = Math.max(0, 100 - (Number(draft.absenceLimit) || 0));
+
+  const tabs: { id: SettingsTab; label: string }[] = [
+    { id: 'identity', label: dict.settingsTabIdentity },
+    { id: 'features', label: dict.settingsTabFeatures },
+    { id: 'data', label: dict.settingsTabData },
+  ];
 
   return (
     <ModalShell
@@ -686,159 +794,385 @@ export function SettingsModal({
       maxWidth="max-w-xl"
       onClose={onClose}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.universityNameLbl}
-          </label>
-          <input
-            type="text"
-            value={draft.universityName}
-            onChange={(e) => setDraft({ ...draft, universityName: e.target.value })}
-            placeholder="e.g. Qatar University / Université de Paris / جامعة الملك سعود"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.collegeNameLbl}
-          </label>
-          <input
-            type="text"
-            value={draft.collegeName}
-            onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.majorNameLbl}
-          </label>
-          <input
-            type="text"
-            value={draft.majorName}
-            onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
-          />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.gradingScaleLbl}
-          </label>
-          <select
-            value={draft.scale}
-            onChange={(e) => setDraft({ ...draft, scale: e.target.value as GradingScale })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+      {/* 3-Tab Segmented Control */}
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`py-2 px-2 rounded-lg text-xs font-bold transition-all truncate ${
+              tab === t.id
+                ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
+                : 'text-[#6E6E73] dark:text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+            }`}
           >
-            <option value="standard">{dict.scaleStandard}</option>
-            <option value="minus">{dict.scaleMinus}</option>
-            <option value="five">{dict.scaleFive}</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.totalChLbl}
-          </label>
-          <FreeNumberInput
-            value={draft.totalCh}
-            min={1}
-            max={400}
-            onChange={(v) => setDraft({ ...draft, totalCh: Math.round(v) })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.internshipChLbl}
-          </label>
-          <FreeNumberInput
-            value={draft.internshipCh}
-            min={0}
-            max={400}
-            onChange={(v) => setDraft({ ...draft, internshipCh: Math.round(v) })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
-          />
-          <p className="text-[10px] text-[#86868B] mt-1">{dict.internshipOptionalHint}</p>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
-            {dict.absenceLimitLbl}
-          </label>
-          <FreeNumberInput
-            value={draft.absenceLimit}
-            min={0}
-            max={100}
-            onChange={(v) => setDraft({ ...draft, absenceLimit: Math.round(v) })}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
-          />
-        </div>
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Save Settings Row */}
-      <div className="flex justify-end gap-2 pt-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
-        >
-          {dict.cancel}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onSave(draft);
-            onClose();
-          }}
-          className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
-        >
-          {dict.saveChanges}
-        </button>
-      </div>
+      {/* TAB 1: University Identity, Auto-Logo & Academic System */}
+      {tab === 'identity' && (
+        <div className="space-y-4">
+          {/* University Logo Preview & Actions */}
+          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center gap-4">
+            <UniversityLogoBadge config={draft} size="lg" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div>
+                <p className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {dict.universityLogoLbl}
+                </p>
+                {logoStatus === 'found' && (
+                  <p className="text-[11px] font-semibold text-[#248A3D] dark:text-[#30D158] mt-0.5">
+                    {dict.logoAutoDetected}
+                  </p>
+                )}
+                {logoStatus === 'not_found' && (
+                  <p className="text-[11px] font-medium text-[#B25000] dark:text-[#FF9F0A] mt-0.5">
+                    {dict.logoNotFound}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={fetchingLogo || (!draft.universityName.trim() && !draft.universityDomain.trim())}
+                  onClick={() => void handleAutoFetchLogo()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] disabled:opacity-45 text-white text-[11px] font-bold transition-colors"
+                >
+                  {fetchingLogo ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Search className="w-3.5 h-3.5" />
+                  )}
+                  <span>{dict.fetchLogoBtn}</span>
+                </button>
 
-      {/* Danger Zone: Delete Uploaded Files & Plan / Full Factory Reset */}
-      <div className="pt-4 mt-2 border-t border-black/[0.08] dark:border-white/[0.1] space-y-2.5">
-        <div>
-          <h4 className="text-xs font-extrabold text-[#D70015] dark:text-[#FF453A]">
-            {dict.dangerZoneTitle}
-          </h4>
-          <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
-            {dict.dangerZoneSub}
-          </p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-[11px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors">
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>{dict.uploadLogoBtn}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleLogoFileUpload(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+
+                {draft.universityLogo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft({ ...draft, universityLogo: '', universityDomain: '' });
+                      setLogoStatus('idle');
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#D70015] dark:text-[#FF453A] hover:bg-[#D70015]/10 transition-colors"
+                  >
+                    {dict.removeLogoBtn}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.universityNameLbl}
+              </label>
+              <input
+                type="text"
+                value={draft.universityName}
+                onChange={(e) => handleUniversityNameChange(e.target.value)}
+                placeholder="جامعة لوسيل / Qatar University / جامعة الملك سعود / MIT"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.universityDomainLbl}
+              </label>
+              <div className="relative">
+                <Globe className="w-3.5 h-3.5 text-[#86868B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={draft.universityDomain}
+                  onChange={(e) => handleDomainChange(e.target.value)}
+                  placeholder="lu.edu.qa / qu.edu.qa / ksu.edu.sa"
+                  className="w-full ps-9 pe-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.collegeNameLbl}
+              </label>
+              <input
+                type="text"
+                value={draft.collegeName}
+                onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.majorNameLbl}
+              </label>
+              <input
+                type="text"
+                value={draft.majorName}
+                onChange={(e) => setDraft({ ...draft, majorName: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.degreeLevelLbl}
+              </label>
+              <select
+                value={draft.degreeLevel}
+                onChange={(e) => handleDegreeLevelChange(e.target.value as DegreeLevel)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+              >
+                <option value="bachelor">{dict.degreeBachelor}</option>
+                <option value="master">{dict.degreeMaster}</option>
+                <option value="diploma">{dict.degreeDiploma}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.totalChLbl}
+              </label>
+              <FreeNumberInput
+                value={draft.totalCh}
+                min={1}
+                max={400}
+                onChange={(v) => setDraft({ ...draft, totalCh: Math.round(v) })}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                {dict.gradingScaleLbl}
+              </label>
+              <select
+                value={draft.scale}
+                onChange={(e) => setDraft({ ...draft, scale: e.target.value as GradingScale })}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]"
+              >
+                <option value="standard">{dict.scaleStandard}</option>
+                <option value="minus">{dict.scaleMinus}</option>
+                <option value="five">{dict.scaleFive}</option>
+              </select>
+            </div>
+          </div>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {/* TAB 2: Optional Features (Explicit On/Off Toggles) & Attendance Policy */}
+      {tab === 'features' && (
+        <div className="space-y-4">
+          {/* Explicit On/Off Toggle for Field Internship Tracker */}
+          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {dict.internshipToggleLbl}
+                </p>
+                <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+                  {dict.internshipToggleSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.internshipEnabled}
+                onClick={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    internshipEnabled: !prev.internshipEnabled,
+                    internshipCh:
+                      !prev.internshipEnabled && prev.internshipCh <= 0 ? 75 : prev.internshipCh,
+                  }))
+                }
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                  draft.internshipEnabled
+                    ? 'bg-[#248A3D] dark:bg-[#30D158]'
+                    : 'bg-black/20 dark:bg-white/20'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                    draft.internshipEnabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {draft.internshipEnabled && (
+              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+                <label className="block text-xs font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1.5">
+                  {dict.internshipChLbl}
+                </label>
+                <FreeNumberInput
+                  value={draft.internshipCh || 75}
+                  min={1}
+                  max={400}
+                  onChange={(v) => setDraft({ ...draft, internshipCh: Math.max(1, Math.round(v)) })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Attendance Deprivation Policy */}
+          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-2">
+            <label className="block text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              {dict.absenceLimitLbl}
+            </label>
+            <FreeNumberInput
+              value={draft.absenceLimit}
+              min={0}
+              max={100}
+              onChange={(v) => setDraft({ ...draft, absenceLimit: Math.round(v) })}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold font-mono text-[#1D1D1F] dark:text-[#F5F5F7]"
+            />
+            <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B]">
+              {dict.attendanceFloorPrefix}:{' '}
+              <span className="font-mono font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {safeAttFloor}%
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Backup, Export & Full Deletion (Local + Cloud) */}
+      {tab === 'data' && (
+        <div className="space-y-4">
+          {/* Backup & Export */}
+          <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+            <div>
+              <h4 className="text-xs font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {dict.backupTitle}
+              </h4>
+              <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+                {lastBackupAt
+                  ? `${dict.lastBackupPrefix}: ${new Date(lastBackupAt).toLocaleString()}`
+                  : dict.noBackupYet}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onExportJson}
+                className="py-2.5 px-3 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{dict.exportJson}</span>
+              </button>
+              <label className="py-2.5 px-3 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1.5 cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors">
+                <Upload className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{dict.importJson}</span>
+                <input
+                  type="file"
+                  accept=".json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      onImportJson(f);
+                      onClose();
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className="w-full py-2 px-3 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-colors"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span>{dict.exportCsv}</span>
+            </button>
+          </div>
+
+          {/* Danger Zone: Delete Uploaded Files & Plan / Full Factory Reset */}
+          <div className="p-4 rounded-2xl bg-[#D70015]/[0.04] dark:bg-[#FF453A]/[0.06] border border-[#D70015]/20 dark:border-[#FF453A]/20 space-y-3">
+            <div>
+              <h4 className="text-xs font-extrabold text-[#D70015] dark:text-[#FF453A]">
+                {dict.dangerZoneTitle}
+              </h4>
+              <p className="text-[11px] text-[#6E6E73] dark:text-[#86868B] mt-0.5">
+                {dict.dangerZoneSub}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={uploadedCount === 0 && planCount === 0}
+                onClick={() => {
+                  onClose();
+                  onDeleteAllFilesAndPlan();
+                }}
+                className="py-2.5 px-3.5 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 disabled:opacity-40 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{dict.deleteAllFilesPlanBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onFullReset();
+                }}
+                className="py-2.5 px-3.5 rounded-xl bg-[#D70015] hover:bg-[#B80012] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{dict.fullResetBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Save Settings Row (shown on Identity & Features tabs) */}
+      {tab !== 'data' && (
+        <div className="flex justify-end gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
           <button
             type="button"
-            disabled={uploadedCount === 0 && planCount === 0}
-            onClick={() => {
-              onClose();
-              onDeleteAllFilesAndPlan();
-            }}
-            className="py-2.5 px-3.5 rounded-xl bg-[#D70015]/10 hover:bg-[#D70015]/15 disabled:opacity-40 text-[#D70015] dark:text-[#FF453A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] text-xs font-bold text-[#6E6E73] dark:text-[#A1A1A6]"
           >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{dict.deleteAllFilesPlanBtn}</span>
+            {dict.cancel}
           </button>
-
           <button
             type="button"
             onClick={() => {
+              onSave(draft);
               onClose();
-              onFullReset();
             }}
-            className="py-2.5 px-3.5 rounded-xl bg-[#D70015] hover:bg-[#B80012] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            className="px-5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold"
           >
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{dict.fullResetBtn}</span>
+            {dict.saveChanges}
           </button>
         </div>
-      </div>
+      )}
     </ModalShell>
   );
 }

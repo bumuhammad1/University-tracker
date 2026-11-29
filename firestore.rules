@@ -52,18 +52,26 @@ service cloud.firestore {
           'universityName',
           'collegeName',
           'majorName',
+          'degreeLevel',
           'totalCh',
           'scale',
+          'internshipEnabled',
           'internshipCh',
-          'absenceLimit'
+          'absenceLimit',
+          'universityDomain',
+          'universityLogo'
         ])
         && cfg.universityName is string && cfg.universityName.size() <= 160
         && cfg.collegeName is string && cfg.collegeName.size() <= 160
         && cfg.majorName is string && cfg.majorName.size() <= 160
+        && (!('degreeLevel' in cfg) || (cfg.degreeLevel is string && cfg.degreeLevel in ['bachelor', 'master', 'diploma']))
         && cfg.totalCh is number && cfg.totalCh >= 1 && cfg.totalCh <= 400
         && cfg.scale is string && cfg.scale in ['standard', 'minus', 'five']
+        && (!('internshipEnabled' in cfg) || cfg.internshipEnabled is bool)
         && cfg.internshipCh is number && cfg.internshipCh >= 0 && cfg.internshipCh <= 400
-        && cfg.absenceLimit is number && cfg.absenceLimit >= 0 && cfg.absenceLimit <= 100;
+        && cfg.absenceLimit is number && cfg.absenceLimit >= 0 && cfg.absenceLimit <= 100
+        && (!('universityDomain' in cfg) || (cfg.universityDomain is string && cfg.universityDomain.size() <= 160))
+        && (!('universityLogo' in cfg) || (cfg.universityLogo is string && cfg.universityLogo.size() <= 16000));
     }
 
     function isValidUserWorkspace(data) {

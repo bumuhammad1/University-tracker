@@ -1,21 +1,17 @@
 import {
   CalendarClock,
   Cloud,
-  Database,
-  FolderOpen,
-  GraduationCap,
   LayoutDashboard,
   Moon,
   Network,
   Settings,
   SlidersHorizontal,
   Sun,
-  UserCheck,
-  UserCircle2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { LANGUAGE_OPTIONS, type LocaleDict } from '../locales';
+import type { LocaleDict } from '../locales';
 import type { Language, NavTab, ThemeMode, UniversityConfig } from '../types/academic';
+import { LanguageMenu, UniversityLogoBadge, UserAvatar } from './BrandElements';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -28,8 +24,6 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleTheme: () => void;
-  onOpenCurriculum: () => void;
-  onOpenBackup: () => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
 }
@@ -45,13 +39,12 @@ export function Sidebar({
   onSelectTab,
   onChangeLanguage,
   onToggleTheme,
-  onOpenCurriculum,
-  onOpenBackup,
   onOpenSettings,
   onOpenAuth,
 }: SidebarProps) {
+  const brandTitle = config.universityName.trim() || dict.appName;
   const subtitle = config.universityName.trim()
-    ? `${config.universityName}${config.majorName.trim() ? ` · ${config.majorName}` : ''}`
+    ? config.majorName.trim() || dict.appName
     : dict.universalTagline;
 
   const navItems: {
@@ -70,15 +63,13 @@ export function Sidebar({
     <>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white/90 dark:bg-[#161617]/95 backdrop-blur-xl border-e border-black/[0.08] dark:border-white/[0.08] z-40">
-        {/* Brand */}
+        {/* Brand with Auto-Fetched University Logo */}
         <div className="px-5 py-5 border-b border-black/[0.06] dark:border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5" />
-            </div>
+            <UniversityLogoBadge config={config} size="md" />
             <div className="min-w-0">
               <h1 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7] truncate tracking-tight">
-                {dict.appName}
+                {brandTitle}
               </h1>
               <p className="text-[11px] font-medium text-[#6E6E73] dark:text-[#86868B] truncate">
                 {subtitle}
@@ -87,7 +78,7 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Main Navigation */}
+        {/* Clean 4-Page Navigation + Settings */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -109,27 +100,11 @@ export function Sidebar({
             );
           })}
 
-          <div className="pt-4 mt-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1">
-            <button
-              type="button"
-              onClick={onOpenCurriculum}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors"
-            >
-              <FolderOpen className="w-4 h-4 shrink-0" />
-              <span className="truncate">{dict.curriculumLibrary}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenBackup}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors"
-            >
-              <Database className="w-4 h-4 shrink-0" />
-              <span className="truncate">{dict.backupExport}</span>
-            </button>
+          <div className="pt-4 mt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
             <button
               type="button"
               onClick={onOpenSettings}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors"
             >
               <Settings className="w-4 h-4 shrink-0" />
               <span className="truncate">{dict.settings}</span>
@@ -137,17 +112,15 @@ export function Sidebar({
           </div>
         </nav>
 
-        {/* Bottom Account + Language + Theme controls */}
+        {/* Bottom Account + Compact Language Icon & Theme Row */}
         <div className="p-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-          {/* Email Account Card */}
+          {/* Account Card with Google Profile Picture */}
           <button
             type="button"
             onClick={onOpenAuth}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] transition-colors text-start"
           >
-            <div className="w-7 h-7 rounded-full bg-[#0071E3]/12 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF] flex items-center justify-center shrink-0">
-              {user ? <UserCheck className="w-3.5 h-3.5" /> : <UserCircle2 className="w-4 h-4" />}
-            </div>
+            <UserAvatar user={user} size="md" />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                 {user ? user.displayName || user.email : dict.signIn}
@@ -165,42 +138,33 @@ export function Sidebar({
             </div>
           </button>
 
-          {/* Segmented AR | EN | FR Language Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
-            {LANGUAGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => onChangeLanguage(opt.code)}
-                className={`py-1.5 rounded-lg text-[11px] font-bold transition-all ${
-                  lang === opt.code
-                    ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-xs'
-                    : 'text-[#6E6E73] dark:text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
-                }`}
-              >
-                {opt.short}
-              </button>
-            ))}
+          {/* Compact Utility Row: Language Icon Only + Theme Switch */}
+          <div className="flex items-center gap-2">
+            <LanguageMenu
+              lang={lang}
+              ariaLabel={dict.changeLanguageLbl}
+              placement="up"
+              onChangeLanguage={onChangeLanguage}
+              buttonClassName="h-9 w-10 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center shrink-0 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="flex-1 h-9 flex items-center justify-center gap-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                  <span>{dict.lightMode}</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <span>{dict.darkMode}</span>
+                </>
+              )}
+            </button>
           </div>
-
-          {/* Apple Light / Dark Mode Switch */}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="w-3.5 h-3.5 text-[#FF9F0A]" />
-                <span>{dict.lightMode}</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-3.5 h-3.5 text-[#0071E3]" />
-                <span>{dict.darkMode}</span>
-              </>
-            )}
-          </button>
         </div>
       </aside>
 

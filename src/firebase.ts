@@ -22,6 +22,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { AppState } from './types/academic';
+import { isSafeLogoUrl } from './utils/universityLogo';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -112,13 +113,22 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
       universityName: clampStr(state.config.universityName, 160),
       collegeName: clampStr(state.config.collegeName, 160),
       majorName: clampStr(state.config.majorName, 160),
+      degreeLevel:
+        state.config.degreeLevel === 'master' || state.config.degreeLevel === 'diploma'
+          ? state.config.degreeLevel
+          : 'bachelor',
       totalCh: clampNum(state.config.totalCh, 1, 400, 120),
       scale:
         state.config.scale === 'minus' || state.config.scale === 'five'
           ? state.config.scale
           : 'standard',
+      internshipEnabled: Boolean(state.config.internshipEnabled),
       internshipCh: clampNum(state.config.internshipCh, 0, 400, 75),
       absenceLimit: clampNum(state.config.absenceLimit, 0, 100, 25),
+      universityDomain: clampStr(state.config.universityDomain, 160),
+      universityLogo: isSafeLogoUrl(state.config.universityLogo)
+        ? clampStr(state.config.universityLogo, 15000)
+        : '',
     },
     prevCh: clampNum(state.prevCh, 0, 400, 0),
     prevGpa: clampNum(state.prevGpa, 0, 5, 0),

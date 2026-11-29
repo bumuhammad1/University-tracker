@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -11,12 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import type { LocaleDict } from '../locales';
-import type { ActiveCourse, AppState, CompletedArchiveItem } from '../types/academic';
+import type { ActiveCourse, AppState, CompletedArchiveItem, OverallStats } from '../types/academic';
 import { calcCourseMetrics } from '../utils/academicEngine';
 import { FreeNumberInput } from './FreeNumberInput';
 
 interface SimulatorViewProps {
   state: AppState;
+  stats: OverallStats;
   dict: LocaleDict;
   onSelectCourse: (code: string) => void;
   onOpenAddCourse: () => void;
@@ -36,6 +38,7 @@ interface SimulatorViewProps {
 
 export function SimulatorView({
   state,
+  stats,
   dict,
   onSelectCourse,
   onOpenAddCourse,
@@ -48,6 +51,18 @@ export function SimulatorView({
   onEditCompleted,
   onUndoCompleted,
 }: SimulatorViewProps) {
+  const [targetGpa, setTargetGpa] = useState<number>(() =>
+    Number((stats.maxGpa * 0.875).toFixed(2))
+  );
+
+  // Target Cumulative GPA Planner calculation
+  const earnedChSoFar = Math.max(0, stats.completedCh + stats.semCh);
+  const futureCh = Math.max(0, stats.totalTarget - earnedChSoFar);
+  const safeTarget = Math.min(stats.maxGpa, Math.max(0, targetGpa));
+  const requiredFutureGpa =
+    futureCh > 0
+      ? (safeTarget * (earnedChSoFar + futureCh) - stats.cumGpa * earnedChSoFar) / futureCh
+      : null;
   const activeCourse =
     state.activeCourses.find((c) => c.code === state.selectedSimCode) ||
     state.activeCourses[0] ||
@@ -460,6 +475,62 @@ export function SimulatorView({
           </div>
         </div>
       )}
+
+      {/* Target Cumulative GPA Planner */}
+      <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+              <h3 className="text-base font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {dict.targetGpaTitle}
+              </h3>
+            </div>
+            <p className="text-xs text-[#6E6E73] dark:text-[#86868B]">{dict.targetGpaSub}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="block">
+              <span className="block text-[11px] font-semibold text-[#6E6E73] dark:text-[#86868B] mb-1">
+                {dict.targetGpaInputLbl} (0 - {stats.maxGpa.toFixed(1)})
+              </span>
+              <FreeNumberInput
+                value={safeTarget}
+                min={0}
+                max={stats.maxGpa}
+                onChange={setTargetGpa}
+                className="w-28 px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.08] dark:border-white/[0.1] text-sm font-black font-mono text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#0071E3]"
+              />
+            </label>
+
+            <div className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] min-w-[200px]">
+              <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#86868B]">
+                {dict.targetGpaNeeded} ({futureCh} {dict.chShort})
+              </p>
+              <div className="mt-0.5 text-sm font-black font-mono">
+                {requiredFutureGpa === null ? (
+                  <span className="text-[#6E6E73] dark:text-[#86868B] font-sans text-xs font-semibold">
+                    {dict.targetGpaNoRemaining}
+                  </span>
+                ) : requiredFutureGpa <= 0 ? (
+                  <span className="text-[#248A3D] dark:text-[#30D158] font-sans text-xs font-bold">
+                    {dict.targetGpaAchieved}
+                  </span>
+                ) : requiredFutureGpa > stats.maxGpa ? (
+                  <span className="text-[#D70015] dark:text-[#FF453A] font-sans text-xs font-bold">
+                    {dict.targetGpaImpossible} ({requiredFutureGpa.toFixed(2)})
+                  </span>
+                ) : (
+                  <span className="text-[#0071E3] dark:text-[#2997FF] text-lg">
+                    {requiredFutureGpa.toFixed(2)}{' '}
+                    <span className="text-xs text-[#86868B]">/ {stats.maxGpa.toFixed(2)}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Completed Archive */}
       <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6">

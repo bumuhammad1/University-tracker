@@ -13,6 +13,7 @@ import {
 import type { User } from 'firebase/auth';
 import type { LocaleDict } from '../locales';
 import type { Language } from '../types/academic';
+import { UserAvatar } from './BrandElements';
 
 interface AuthModalProps {
   open: boolean;
@@ -204,9 +205,7 @@ export function AuthModal({
           {user ? (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-full bg-[#0071E3] text-white font-bold text-sm flex items-center justify-center shrink-0">
-                  {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-                </div>
+                <UserAvatar user={user} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                     {user.displayName || user.email}

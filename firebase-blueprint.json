@@ -35,7 +35,7 @@
         },
         "config": {
           "type": "object",
-          "description": "University, college, major, credit target, grading scale, internship milestone, and absence policy."
+          "description": "University identity, optional logo URL/data URI, domain, degree level, credit target, grading scale, internship toggle and milestone, and absence policy."
         },
         "prevCh": {
           "type": "number",

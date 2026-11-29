@@ -3,30 +3,28 @@ import {
   AlertCircle,
   CheckCircle2,
   Cloud,
-  GraduationCap,
   Info,
   Mail,
   Moon,
   RefreshCw,
   Settings,
   Sun,
-  UserCheck,
-  UserCircle2,
 } from 'lucide-react';
 import { onAuthStateChanged, reload, type User } from 'firebase/auth';
 import { AuthModal } from './components/AuthModal';
+import { LanguageMenu, UniversityLogoBadge, UserAvatar } from './components/BrandElements';
 import { CourseDrawer } from './components/CourseDrawer';
 import { DashboardView } from './components/DashboardView';
 import { DegreePlanView } from './components/DegreePlanView';
 import {
   AddActiveCourseModal,
-  BackupModal,
   BulkImportModal,
   ConfirmDialog,
   CurriculumModal,
   EditCompletedModal,
   PlanCourseModal,
   SettingsModal,
+  type SettingsTab,
 } from './components/Modals';
 import { SemesterPlannerView } from './components/SemesterPlannerView';
 import { Sidebar } from './components/Sidebar';
@@ -51,7 +49,7 @@ import {
   resetEmailPassword,
   saveUserWorkspace,
 } from './firebase';
-import { getLocale, isRtlLanguage, LANGUAGE_OPTIONS } from './locales';
+import { getLocale, isRtlLanguage } from './locales';
 import type {
   ActiveCourse,
   AppState,
@@ -76,6 +74,12 @@ import {
   recalculateGatewayUnlocks,
   syncArchiveWithPlan,
 } from './utils/academicEngine';
+import {
+  findKnownUniversityDomain,
+  getFaviconLogoUrl,
+  isSafeLogoUrl,
+  resolveUniversityLogo,
+} from './utils/universityLogo';
 
 function hydrateState(raw: unknown): AppState {
   const base = createInitialState();
@@ -101,23 +105,47 @@ function hydrateState(raw: unknown): AppState {
         ? rawConfig.majorNameAr
         : '';
 
+  const hydratedInternshipCh =
+    typeof rawConfig.internshipCh === 'number'
+      ? rawConfig.internshipCh
+      : DEFAULT_CONFIG.internshipCh;
+
+  const autoDomain =
+    typeof rawConfig.universityDomain === 'string' && rawConfig.universityDomain
+      ? rawConfig.universityDomain
+      : findKnownUniversityDomain(migratedUniName);
+
+  const hydratedLogo =
+    typeof rawConfig.universityLogo === 'string' && isSafeLogoUrl(rawConfig.universityLogo)
+      ? rawConfig.universityLogo
+      : autoDomain
+        ? getFaviconLogoUrl(autoDomain)
+        : '';
+
   const config: UniversityConfig = {
     universityName: migratedUniName,
     collegeName: typeof rawConfig.collegeName === 'string' ? rawConfig.collegeName : '',
     majorName: migratedMajorName,
+    degreeLevel:
+      rawConfig.degreeLevel === 'master' || rawConfig.degreeLevel === 'diploma'
+        ? rawConfig.degreeLevel
+        : 'bachelor',
     totalCh: Number(rawConfig.totalCh) > 0 ? Number(rawConfig.totalCh) : DEFAULT_CONFIG.totalCh,
     scale:
       rawConfig.scale === 'minus' || rawConfig.scale === 'five' || rawConfig.scale === 'standard'
         ? rawConfig.scale
         : 'standard',
-    internshipCh:
-      typeof rawConfig.internshipCh === 'number'
-        ? rawConfig.internshipCh
-        : DEFAULT_CONFIG.internshipCh,
+    internshipEnabled:
+      typeof rawConfig.internshipEnabled === 'boolean'
+        ? rawConfig.internshipEnabled
+        : hydratedInternshipCh > 0,
+    internshipCh: hydratedInternshipCh,
     absenceLimit:
       typeof rawConfig.absenceLimit === 'number'
         ? rawConfig.absenceLimit
         : DEFAULT_CONFIG.absenceLimit,
+    universityDomain: autoDomain,
+    universityLogo: hydratedLogo,
   };
 
   const rawPlan = Array.isArray(data.plan) ? (data.plan as PlanCourse[]) : base.plan;
@@ -208,11 +236,16 @@ export default function App() {
   const [editingCompleted, setEditingCompleted] = useState<CompletedArchiveItem | null>(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('identity');
   const [curriculumOpen, setCurriculumOpen] = useState(false);
-  const [backupOpen, setBackupOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmModalState | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const openSettingsModal = (tab: SettingsTab = 'identity') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
 
   const skipNextCloudSave = useRef(false);
   const dict = useMemo(() => getLocale(state.lang), [state.lang]);
@@ -780,21 +813,32 @@ export default function App() {
   };
 
   const handleActivateCurriculum = (profile: CurriculumProfile) => {
+    const nextUniName =
+      profile.isTemplate && !findKnownUniversityDomain(profile.university)
+        ? state.config.universityName
+        : profile.university;
+    const detectedDomain = findKnownUniversityDomain(nextUniName);
+    const detectedLogo = detectedDomain ? getFaviconLogoUrl(detectedDomain) : '';
+
     setState((prev) => {
       const cloned = recalculateGatewayUnlocks(
         profile.courses.map((c) => ({ ...c, status: 'remaining' as CourseStatus, term: '' }))
       );
       const totalCh = cloned.reduce((s, c) => s + (Number(c.ch) || 3), 0) || prev.config.totalCh;
+      const isShortDegree = totalCh < 75;
       return {
         ...prev,
         activeCurriculumId: profile.id,
         config: {
           ...prev.config,
-          universityName: profile.isTemplate ? prev.config.universityName : profile.university,
+          universityName: nextUniName,
           majorName: profile.major,
+          degreeLevel: isShortDegree ? 'master' : prev.config.degreeLevel,
           totalCh,
-          // Auto-hide 75-CH Bachelor's internship milestone for shorter Master's/Diploma plans
-          internshipCh: totalCh < 75 ? 0 : prev.config.internshipCh,
+          internshipEnabled: isShortDegree ? false : prev.config.internshipEnabled,
+          internshipCh: isShortDegree ? 0 : prev.config.internshipCh || 75,
+          universityDomain: detectedDomain || prev.config.universityDomain,
+          universityLogo: detectedLogo || prev.config.universityLogo,
         },
         plan: cloned,
         activeCourses: [],
@@ -802,6 +846,21 @@ export default function App() {
         selectedSimCode: '',
       };
     });
+
+    if (!detectedLogo && nextUniName.trim().length >= 3) {
+      void resolveUniversityLogo(nextUniName).then((resolved) => {
+        if (resolved) {
+          setState((prev) => ({
+            ...prev,
+            config: {
+              ...prev.config,
+              universityDomain: resolved.domain || prev.config.universityDomain,
+              universityLogo: prev.config.universityLogo || resolved.logoUrl,
+            },
+          }));
+        }
+      });
+    }
     showToast(profile.major);
   };
 
@@ -944,7 +1003,6 @@ export default function App() {
       const parsed = JSON.parse(text);
       localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(state));
       setState(hydrateState(parsed));
-      setBackupOpen(false);
       showToast(
         state.lang === 'ar'
           ? 'تمت استعادة النسخة الاحتياطية بنجاح'
@@ -1066,9 +1124,7 @@ export default function App() {
         onToggleTheme={() =>
           setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
         }
-        onOpenCurriculum={() => setCurriculumOpen(true)}
-        onOpenBackup={() => setBackupOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => openSettingsModal('identity')}
         onOpenAuth={() => setAuthOpen(true)}
       />
 
@@ -1077,30 +1133,21 @@ export default function App() {
         {/* Mobile Top Utility Bar */}
         <header className="lg:hidden sticky top-0 z-30 bg-white/85 dark:bg-[#161617]/90 backdrop-blur-xl border-b border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] flex items-center justify-center shrink-0">
-              <GraduationCap className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-extrabold truncate">{dict.appName}</span>
+            <UniversityLogoBadge config={state.config} size="sm" />
+            <span className="text-sm font-extrabold truncate">
+              {state.config.universityName.trim() || dict.appName}
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            {/* Compact AR/EN/FR cycle */}
-            <div className="flex items-center p-0.5 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]">
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => setState((prev) => ({ ...prev, lang: opt.code }))}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold ${
-                    state.lang === opt.code
-                      ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7]'
-                      : 'text-[#86868B]'
-                  }`}
-                >
-                  {opt.short}
-                </button>
-              ))}
-            </div>
+            {/* Single Clean Language Icon Dropdown */}
+            <LanguageMenu
+              lang={state.lang}
+              ariaLabel={dict.changeLanguageLbl}
+              placement="down"
+              onChangeLanguage={(lang) => setState((prev) => ({ ...prev, lang }))}
+              buttonClassName="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center"
+            />
 
             <button
               type="button"
@@ -1120,15 +1167,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="p-2 rounded-lg bg-[#0071E3]/10 dark:bg-[#2997FF]/15 text-[#0071E3] dark:text-[#2997FF]"
+              className="p-1 rounded-full bg-[#F5F5F7] dark:bg-[#1D1D1F] border border-black/[0.06] dark:border-white/[0.08]"
               aria-label={dict.account}
             >
-              {user ? <UserCheck className="w-4 h-4" /> : <UserCircle2 className="w-4 h-4" />}
+              <UserAvatar user={user} size="sm" />
             </button>
 
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
+              onClick={() => openSettingsModal('identity')}
               className="p-2 rounded-lg bg-[#F5F5F7] dark:bg-[#1D1D1F] text-[#1D1D1F] dark:text-[#F5F5F7]"
               aria-label={dict.settings}
             >
@@ -1194,22 +1241,18 @@ export default function App() {
               </p>
             </div>
 
-            {/* Subtle Desktop Account/Sync Button */}
+            {/* Subtle Desktop Account/Sync Button with Google Photo */}
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0071E3]/40 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+              className="hidden lg:inline-flex items-center gap-2.5 ps-2 pe-3.5 py-1.5 rounded-full bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0071E3]/40 text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
             >
-              {user?.emailVerified ? (
-                <>
-                  <Cloud className="w-3.5 h-3.5 text-[#248A3D] dark:text-[#30D158]" />
-                  <span>{syncing ? dict.syncingNow : user.displayName || user.email}</span>
-                </>
-              ) : (
-                <>
-                  <UserCircle2 className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
-                  <span>{user ? user.email : dict.signIn}</span>
-                </>
+              <UserAvatar user={user} size="sm" />
+              <span className="max-w-[160px] truncate">
+                {user ? (syncing ? dict.syncingNow : user.displayName || user.email) : dict.signIn}
+              </span>
+              {user?.emailVerified && (
+                <Cloud className="w-3.5 h-3.5 text-[#248A3D] dark:text-[#30D158] shrink-0" />
               )}
             </button>
           </div>
@@ -1224,11 +1267,15 @@ export default function App() {
               onUpdatePrevGpa={(val) => setState((prev) => ({ ...prev, prevGpa: val }))}
               onOpenCourseDrawer={(code) => setDrawerCode(code)}
               onOpenAddActiveCourse={() => setAddActiveOpen(true)}
+              onOpenAddPlanCourse={() => {
+                setEditingPlanCourse(null);
+                setPlanCourseModalOpen(true);
+              }}
               onOpenSimulator={() => setState((prev) => ({ ...prev, activeTab: 'simulator' }))}
               onOpenPlanAvailable={() =>
                 setState((prev) => ({ ...prev, activeTab: 'plan', planFilter: 'available' }))
               }
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={(tab) => openSettingsModal(tab || 'identity')}
               onOpenCurriculum={() => setCurriculumOpen(true)}
               onRegisterPlanCourse={handleRegisterPlanCourse}
               onUpdateAttendance={handleUpdateAttendance}
@@ -1240,6 +1287,7 @@ export default function App() {
           {state.activeTab === 'simulator' && (
             <SimulatorView
               state={state}
+              stats={stats}
               dict={dict}
               onSelectCourse={(code) => setState((prev) => ({ ...prev, selectedSimCode: code }))}
               onOpenAddCourse={() => setAddActiveOpen(true)}
@@ -1340,17 +1388,22 @@ export default function App() {
       />
 
       <SettingsModal
-        key={settingsOpen ? 'settings-open' : 'settings-closed'}
+        key={settingsOpen ? `settings-open-${settingsTab}` : 'settings-closed'}
         open={settingsOpen}
+        initialTab={settingsTab}
         config={state.config}
         uploadedCount={state.curriculumProfiles.length}
         planCount={state.plan.length}
+        lastBackupAt={state.lastBackupAt}
         dict={dict}
         onClose={() => setSettingsOpen(false)}
         onSave={(nextConfig) => {
           setState((prev) => ({ ...prev, config: nextConfig }));
           showToast(dict.saveChanges);
         }}
+        onExportJson={handleExportJson}
+        onImportJson={(f) => void handleImportJson(f)}
+        onExportCsv={handleExportCsv}
         onDeleteAllFilesAndPlan={handleDeleteAllFilesAndPlan}
         onFullReset={handleClearData}
       />
@@ -1365,17 +1418,6 @@ export default function App() {
         onStartBlank={handleStartBlankPlan}
         onSaveUploadedProfile={handleSaveUploadedProfile}
         onDeleteProfile={handleDeleteCurriculumProfile}
-      />
-
-      <BackupModal
-        open={backupOpen}
-        lastBackupAt={state.lastBackupAt}
-        dict={dict}
-        onClose={() => setBackupOpen(false)}
-        onExportJson={handleExportJson}
-        onImportJson={(f) => void handleImportJson(f)}
-        onExportCsv={handleExportCsv}
-        onClearData={handleClearData}
       />
 
       <AuthModal

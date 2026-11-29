@@ -25,9 +25,10 @@ interface DashboardViewProps {
   onUpdatePrevGpa: (val: number) => void;
   onOpenCourseDrawer: (code: string) => void;
   onOpenAddActiveCourse: () => void;
+  onOpenAddPlanCourse: () => void;
   onOpenSimulator: () => void;
   onOpenPlanAvailable: () => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (tab?: 'identity' | 'features' | 'data') => void;
   onOpenCurriculum: () => void;
   onRegisterPlanCourse: (code: string) => void;
   onUpdateAttendance: (code: string, nextValue: number) => void;
@@ -43,6 +44,7 @@ export function DashboardView({
   onUpdatePrevGpa,
   onOpenCourseDrawer,
   onOpenAddActiveCourse,
+  onOpenAddPlanCourse,
   onOpenSimulator,
   onOpenPlanAvailable,
   onOpenSettings,
@@ -69,7 +71,7 @@ export function DashboardView({
   );
 
   const internshipTarget = Math.max(0, Number(state.config.internshipCh) || 0);
-  const showInternshipCard = internshipTarget > 0 && internshipTarget <= stats.totalTarget;
+  const showInternshipCard = Boolean(state.config.internshipEnabled) && internshipTarget > 0;
   const internPct = Math.min(100, Math.round((stats.completedCh / Math.max(1, internshipTarget)) * 100));
   const internRem = Math.max(0, internshipTarget - stats.completedCh);
   const completedCount = state.plan.filter((p) => p.status === 'completed').length;
@@ -96,44 +98,45 @@ export function DashboardView({
     .slice(0, 6);
 
   const needsSetup = !state.config.universityName.trim() && !state.config.majorName.trim();
+  const showGettingStarted = state.plan.length === 0 || needsSetup;
 
   return (
     <div className="space-y-6">
-      {/* Universal Welcome / Quick Setup Banner (when university not configured yet) */}
-      {needsSetup && (
-        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Getting Started Card: 3 Equal Paths (Upload PDF/CSV, Manual Entry, University & Logo Setup) */}
+      {showGettingStarted && (
+        <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-sm font-extrabold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              {state.lang === 'ar'
-                ? 'صمّم مساحتك لتناسب جامعتك وتخصصك'
-                : state.lang === 'fr'
-                  ? 'Personnalisez votre espace selon votre université'
-                  : 'Tailor this workspace to your university & major'}
+              {dict.welcomeEmptyTitle}
             </h2>
             <p className="text-xs text-[#6E6E73] dark:text-[#86868B]">
-              {state.lang === 'ar'
-                ? 'المنصة مفتوحة لأي جامعة وتخصص في العالم — اختر نظام المعدل (4.00 أو 5.00) أو استورد خطتك بملف PDF/CSV أو من القوالب الجاهزة.'
-                : state.lang === 'fr'
-                  ? 'Compatible avec toute université : choisissez votre barème (4.00 ou 5.00), importez votre plan PDF/CSV ou utilisez un modèle.'
-                  : 'Built for any university worldwide — set your grading scale (4.00 or 5.00), upload your PDF/CSV degree plan, or start from a template.'}
+              {dict.welcomeEmptySub}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onOpenSettings}
+              onClick={onOpenCurriculum}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold transition-colors"
             >
-              <Settings className="w-3.5 h-3.5" />
-              <span>{dict.setupUniversityBtn}</span>
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>{dict.startUploadBtn}</span>
             </button>
             <button
               type="button"
-              onClick={onOpenCurriculum}
+              onClick={onOpenAddPlanCourse}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
             >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>{dict.curriculumLibrary}</span>
+              <Plus className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
+              <span>{dict.startManualBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenSettings('identity')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#1D1D1F] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>{dict.startSetupUniBtn}</span>
             </button>
           </div>
         </section>
@@ -349,6 +352,14 @@ export function DashboardView({
                   {remainingCount}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => onOpenSettings('features')}
+                className="pt-1.5 text-[11px] font-bold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center gap-1"
+              >
+                <Briefcase className="w-3 h-3" />
+                <span>{dict.enableInternshipQuickBtn}</span>
+              </button>
             </div>
           </section>
         )}
@@ -574,8 +585,9 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Bottom 2-Column Insights: Ready Next + Gateways */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {/* Bottom 2-Column Insights: Ready Next + Gateways (shown once plan has courses) */}
+      {state.plan.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Ready for Next Registration */}
         <section className="bg-white dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6">
           <div className="flex items-center justify-between gap-2 mb-4">
@@ -660,7 +672,8 @@ export function DashboardView({
             </div>
           )}
         </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

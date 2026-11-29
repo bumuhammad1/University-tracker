@@ -144,10 +144,14 @@ export const DEFAULT_CONFIG: UniversityConfig = {
   universityName: '',
   collegeName: '',
   majorName: '',
+  degreeLevel: 'bachelor',
   totalCh: 120,
   scale: 'standard',
+  internshipEnabled: true,
   internshipCh: 75,
   absenceLimit: 25,
+  universityDomain: '',
+  universityLogo: '',
 };
 
 export function createAssessmentPreset(template: string, lang: Language = 'ar'): AssessmentItem[] {

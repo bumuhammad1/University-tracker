@@ -272,6 +272,16 @@ export default function App() {
     }
   }, [state.lang, state.theme]);
 
+  // Follow device/OS auto-rotate setting natively (clear any previous lock or legacy key)
+  useEffect(() => {
+    try {
+      localStorage.removeItem('ut_layout_mode');
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Orientation unlock is optional and silently ignored where unsupported
+    }
+  }, []);
+
   // Persist to localStorage automatically
   useEffect(() => {
     try {
@@ -1259,7 +1269,7 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="lg:ps-64 pb-24 lg:pb-12 min-h-screen flex flex-col">
         {/* Mobile Top Utility Bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 py-2 safe-top-bar flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setUniversityModalOpen(true)}

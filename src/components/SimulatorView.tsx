@@ -171,12 +171,14 @@ export function SimulatorView({
     onSelectCourse('');
   };
 
-  // Close drawer on Escape key & lock background scroll while open
+  // Close drawer on Escape key & strictly lock background scroll while open
   useEffect(() => {
     if (!savedCourse) return;
 
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -191,7 +193,8 @@ export function SimulatorView({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [savedCourse, isDirty, onSelectCourse]);
@@ -908,7 +911,7 @@ export function SimulatorView({
           <div
             onClick={attemptCloseDrawer}
             aria-hidden="true"
-            className="fixed inset-0 bg-slate-950/35 dark:bg-black/60 backdrop-blur-[1px] transition-opacity"
+            className="fixed inset-0 bg-slate-950/35 dark:bg-black/60 backdrop-blur-[1px] transition-opacity touch-none"
           />
 
           {/* Slide-Over Sheet */}
@@ -1031,7 +1034,7 @@ export function SimulatorView({
             </header>
 
             {/* Scrollable Drawer Body */}
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-200 dark:divide-slate-800">
               {/* Section 1: Grading Mode, Weight Audit, Extra Bonus & Add Item */}
               <div className="px-5 py-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

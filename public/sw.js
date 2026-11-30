@@ -1,4 +1,4 @@
-const CACHE_NAME = 'university-tracker-v1';
+const CACHE_NAME = 'university-tracker-v2';
 
 const CORE_ASSETS = [
   './',

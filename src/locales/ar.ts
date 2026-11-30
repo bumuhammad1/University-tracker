@@ -295,6 +295,15 @@ export const ar = {
   ledgerTitle: 'كشف درجات الفصل',
   ledgerClickHint: 'اضغط على أي مقرر لفتح لوحة التعديل وحساب الفاينل',
   progressCol: 'تقدم الدرجات',
+  impactCol: 'أثر الرفع',
+  maxGradeReached: 'الحد الأعلى',
+  lostPointsLbl: 'ضاع من المرصود',
+  maxPossibleLbl: 'أعلى مجموع ممكن',
+  bonusPointsLbl: 'بونص إضافي',
+  examScoreLbl: 'الدرجة',
+  weightShortLbl: 'الوزن',
+  maxAchievableGpaLbl: 'أعلى معدل ممكن عند التخرج',
+  totalEnrolledSummaryLbl: 'إجمالي الفصل',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

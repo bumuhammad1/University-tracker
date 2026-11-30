@@ -23,9 +23,11 @@ import {
   calcOverallStats,
   formatGpaValue,
   formatScaleDenominator,
+  getCourseGpaStepImpact,
   getFinalTargetRows,
   getGpaColorClass,
   getGpaProgressPct,
+  getGradeInfo,
   getScaleBounds,
   getScaleClassification,
   getTargetPresets,
@@ -72,6 +74,7 @@ function getDefaultTargetForScale(scale: AppState['config']['scale']): number {
 function cloneCourse(course: ActiveCourse): ActiveCourse {
   return {
     ...course,
+    bonus: Number(course.bonus) || 0,
     items: (course.items || []).map((it) => ({ ...it })),
   };
 }
@@ -79,6 +82,7 @@ function cloneCourse(course: ActiveCourse): ActiveCourse {
 function areCourseDraftsEqual(a: ActiveCourse | null, b: ActiveCourse | null): boolean {
   if (!a || !b) return a === b;
   if ((a.nonGpaStatus || null) !== (b.nonGpaStatus || null)) return false;
+  if ((Number(a.bonus) || 0) !== (Number(b.bonus) || 0)) return false;
   if (a.items.length !== b.items.length) return false;
   for (let i = 0; i < a.items.length; i++) {
     const x = a.items[i];
@@ -201,7 +205,7 @@ export function SimulatorView({
     return calcOverallStats({ ...state, activeCourses: simulatedActive });
   }, [state, stats, draftCourse, isDirty]);
 
-  // Target Cumulative GPA Planner calculation
+  // Target Cumulative GPA Planner calculation + Maximum Achievable Graduation GPA
   const earnedChSoFar = Math.max(0, previewStats.actualGpaCh + previewStats.semCh);
   const futureCh = Math.max(0, previewStats.totalTarget - previewStats.completedCh - previewStats.semCh);
   const safeTarget = Math.min(bounds.max, Math.max(bounds.min, targetGpa));
@@ -210,12 +214,19 @@ export function SimulatorView({
       ? (safeTarget * (earnedChSoFar + futureCh) - previewStats.cumGpa * earnedChSoFar) / futureCh
       : null;
 
+  const maxAchievableGpa =
+    futureCh > 0
+      ? (previewStats.cumGpa * earnedChSoFar + bounds.best * futureCh) / (earnedChSoFar + futureCh)
+      : earnedChSoFar > 0
+        ? previewStats.cumGpa
+        : bounds.best;
+
   const targetAchieved =
     requiredFutureGpa !== null &&
     (reverse ? requiredFutureGpa > bounds.max : requiredFutureGpa <= bounds.min);
   const targetImpossible =
     requiredFutureGpa !== null &&
-    (reverse ? requiredFutureGpa < bounds.min : requiredFutureGpa > bounds.max);
+    (reverse ? requiredFutureGpa < bounds.min - 0.001 : requiredFutureGpa > bounds.max + 0.001);
 
   const targetPresets = getTargetPresets(scale, state.lang);
 
@@ -275,25 +286,19 @@ export function SimulatorView({
     });
   };
 
+  // Auto-balances assessment weights to 100% while preserving each exam's real max & score
   const balanceDraftItems = () => {
     setDraftCourse((prev) => {
       if (!prev || prev.items.length === 0) return prev;
       const sum = prev.items.reduce((s, it) => s + (Number(it.weight) || 0), 0) || 1;
       let acc = 0;
       const balanced = prev.items.map((it, i) => {
-        const oldMax = Number(it.max) || 1;
-        const ratio = Math.min(1, Math.max(0, (Number(it.score) || 0) / oldMax));
         const nextW =
           i === prev.items.length - 1
             ? Math.max(1, 100 - acc)
             : Math.max(1, Math.round(((Number(it.weight) || 0) / sum) * 100));
         if (i < prev.items.length - 1) acc += nextW;
-        return {
-          ...it,
-          weight: nextW,
-          max: nextW,
-          score: Math.round(ratio * nextW * 2) / 2,
-        };
+        return { ...it, weight: nextW };
       });
       return { ...prev, items: balanced };
     });
@@ -318,6 +323,11 @@ export function SimulatorView({
     setDraftCourse((prev) => (prev ? { ...prev, nonGpaStatus: status } : prev));
   };
 
+  const setDraftBonus = (bonus: number) => {
+    const safeBonus = Math.min(20, Math.max(0, Number(bonus) || 0));
+    setDraftCourse((prev) => (prev ? { ...prev, bonus: safeBonus } : prev));
+  };
+
   const handleSaveDraft = () => {
     if (!draftCourse || !isDirty) return;
     onSaveCourseDraft(draftCourse);
@@ -340,6 +350,7 @@ export function SimulatorView({
   };
 
   const metrics = draftCourse ? calcCourseMetrics(draftCourse, scale) : null;
+  const maxCeilingGrade = metrics ? getGradeInfo(metrics.maxPossibleTotal, scale) : null;
 
   const finalItemIndex = draftCourse
     ? (() => {
@@ -359,29 +370,29 @@ export function SimulatorView({
     ? draftCourse.items
         .filter((_, i) => i !== finalItemIndex)
         .reduce((sum, it) => {
-          const max = Number(it.max) || 1;
+          const max = Math.max(0.01, Number(it.max) || 1);
           const w = Number(it.weight) || 0;
           const s = Math.min(Math.max(Number(it.score) || 0, 0), max);
           return sum + (s / max) * w;
         }, 0)
     : 0;
 
+  const courseBonus = metrics ? metrics.bonus : 0;
+  const effectiveCoursework = courseworkEarned + courseBonus;
   const finalWeight = finalItem ? Number(finalItem.weight) || 0 : 0;
-  const finalMax = finalItem ? Number(finalItem.max) || finalWeight || 40 : 40;
+  const finalMax = finalItem ? Math.max(1, Number(finalItem.max) || finalWeight || 40) : 40;
   const targets = getFinalTargetRows(scale);
 
   const hasUngradedItems = Boolean(draftCourse?.items.some((it) => !it.graded));
-  const simOnlyContribution = metrics
-    ? Math.max(0, Number((metrics.projectedTotal - metrics.guaranteedScore).toFixed(1)))
-    : 0;
 
   const totalEnrolledCh = useMemo(
     () => state.activeCourses.reduce((sum, c) => sum + (Number(c.ch) || 0), 0),
     [state.activeCourses]
   );
 
+  const totalGpaCh = previewStats.actualGpaCh + previewStats.semCh;
   const semHasData = previewStats.semCh > 0;
-  const cumHasData = previewStats.actualGpaCh + previewStats.semCh > 0;
+  const cumHasData = totalGpaCh > 0;
   const actualHasData = previewStats.actualGpaCh > 0;
 
   const semColor = getGpaColorClass(previewStats.semGpa, scale, semHasData);
@@ -493,7 +504,7 @@ export function SimulatorView({
                 </span>
               ) : (
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                  {previewStats.actualGpaCh + previewStats.semCh} {dict.calculatedChSuffix}
+                  {totalGpaCh} {dict.calculatedChSuffix}
                 </span>
               )}
             </div>
@@ -535,7 +546,7 @@ export function SimulatorView({
           </div>
         </div>
 
-        {/* Inline Collapsible Target GPA Planner */}
+        {/* Inline Collapsible Target GPA Planner (with Top-Score Preset & Max Achievable GPA) */}
         {targetOpen && (
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-2">
@@ -557,6 +568,18 @@ export function SimulatorView({
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {reverse ? dict.germanLowerBetterHint : dict.targetGpaSub}
+                {futureCh > 0 && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      {dict.maxAchievableGpaLbl}:{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatGpaValue(maxAchievableGpa, scale)}
+                      </span>
+                    </span>
+                  </>
+                )}
               </p>
             </div>
 
@@ -574,7 +597,7 @@ export function SimulatorView({
                 />
               </label>
 
-              <div className="ps-4 border-s border-slate-200 dark:border-slate-700 min-w-[170px]">
+              <div className="ps-4 border-s border-slate-200 dark:border-slate-700 min-w-[185px]">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   {dict.targetGpaNeeded} ({futureCh} {dict.chShort})
                 </p>
@@ -588,9 +611,17 @@ export function SimulatorView({
                       {dict.targetGpaAchieved}
                     </span>
                   ) : targetImpossible ? (
-                    <span className="text-red-700 dark:text-red-400 font-sans text-xs font-bold">
-                      {dict.targetGpaImpossible} ({formatGpaValue(requiredFutureGpa, scale)})
-                    </span>
+                    <div className="space-y-0.5">
+                      <span className="block text-red-700 dark:text-red-400 font-sans text-xs font-bold">
+                        {dict.targetGpaImpossible} ({formatGpaValue(requiredFutureGpa, scale)})
+                      </span>
+                      <span className="block text-[11px] font-sans font-medium text-slate-600 dark:text-slate-300">
+                        {dict.maxAchievableGpaLbl}:{' '}
+                        <strong className="font-mono text-slate-900 dark:text-slate-100">
+                          {formatGpaValue(maxAchievableGpa, scale)}
+                        </strong>
+                      </span>
+                    </div>
                   ) : (
                     <span className="text-[#1E40AF] dark:text-[#60A5FA] text-base">
                       {reverse ? '≤ ' : ''}
@@ -665,8 +696,11 @@ export function SimulatorView({
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 ps-5 pe-3 text-start">{dict.courseCol}</th>
                   <th className="py-2.5 px-3 text-center whitespace-nowrap">{dict.creditsCol}</th>
-                  <th className="hidden md:table-cell py-2.5 px-4 text-start w-60">
+                  <th className="hidden md:table-cell py-2.5 px-4 text-start w-56">
                     {dict.progressCol}
+                  </th>
+                  <th className="hidden lg:table-cell py-2.5 px-3 text-end whitespace-nowrap">
+                    {dict.impactCol}
                   </th>
                   <th className="py-2.5 px-3 text-end whitespace-nowrap">{dict.projected}</th>
                   <th className="py-2.5 px-3 text-end whitespace-nowrap">{dict.gradeLabel}</th>
@@ -692,6 +726,8 @@ export function SimulatorView({
                       : rowCourse.nonGpaStatus === 'NP' || rowCourse.nonGpaStatus === 'W'
                         ? 'text-red-700 dark:text-red-400'
                         : cMetrics.grade.colorClass;
+
+                  const stepImpact = getCourseGpaStepImpact(rowCourse, cMetrics, scale, totalGpaCh);
 
                   return (
                     <tr
@@ -725,8 +761,13 @@ export function SimulatorView({
                                 <span>{cMetrics.totalWeight}%</span>
                               </span>
                             )}
+                            {rowMode === 'graded' && cMetrics.bonus > 0 && (
+                              <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                                +{cMetrics.bonus} {dict.bonusPointsLbl}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[240px] sm:max-w-[340px] mt-0.5">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-[300px] mt-0.5">
                             {rowCourse.name}
                           </p>
                         </div>
@@ -771,8 +812,34 @@ export function SimulatorView({
                           </div>
                         ) : (
                           <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {rowMode === 'P' ? dict.gradePass : rowMode === 'NP' ? dict.gradeNoPass : dict.gradeWithdrawn}
+                            {rowMode === 'P'
+                              ? dict.gradePass
+                              : rowMode === 'NP'
+                                ? dict.gradeNoPass
+                                : dict.gradeWithdrawn}
                           </span>
+                        )}
+                      </td>
+
+                      {/* GPA Impact Column (Next Grade Step Cumulative Lift) */}
+                      <td className="hidden lg:table-cell py-3.5 px-3 text-end align-middle whitespace-nowrap">
+                        {stepImpact.status === 'gain' && typeof stepImpact.delta === 'number' ? (
+                          <div className="inline-flex flex-col items-end">
+                            <span className="text-xs font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                              {stepImpact.delta > 0
+                                ? `+${stepImpact.delta.toFixed(bounds.decimals)}`
+                                : stepImpact.delta.toFixed(bounds.decimals)}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              → {stepImpact.nextLabel}
+                            </span>
+                          </div>
+                        ) : stepImpact.status === 'maxed' ? (
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {dict.maxGradeReached}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-mono text-slate-400">—</span>
                         )}
                       </td>
 
@@ -786,7 +853,9 @@ export function SimulatorView({
                       {/* Projected Grade & Scale Points */}
                       <td className="py-3.5 px-3 text-end align-middle whitespace-nowrap">
                         <div className="inline-flex flex-col items-end">
-                          <span className={`text-sm font-extrabold font-mono tabular-nums ${gradeColor}`}>
+                          <span
+                            className={`text-sm font-extrabold font-mono tabular-nums ${gradeColor}`}
+                          >
                             {gradeLabel}
                           </span>
                           {rowMode === 'graded' && (
@@ -807,27 +876,19 @@ export function SimulatorView({
               </tbody>
               <tfoot>
                 <tr className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-xs">
-                  <td className="py-3 ps-5 pe-3 font-semibold text-slate-600 dark:text-slate-300">
-                    {dict.semesterGpa}
+                  <td className="py-2.5 ps-5 pe-3 font-semibold text-slate-600 dark:text-slate-300">
+                    {dict.totalEnrolledSummaryLbl}
                   </td>
-                  <td className="py-3 px-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                  <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">
                     {totalEnrolledCh} {dict.chShort}
                   </td>
-                  <td className="hidden md:table-cell py-3 px-4 text-[11px] text-slate-500 dark:text-slate-400">
-                    {previewStats.semCh} {dict.calculatedChSuffix}
+                  <td
+                    colSpan={5}
+                    className="py-2.5 px-4 text-end text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums"
+                  >
+                    {state.activeCourses.length} {dict.coursesWord} · {previewStats.semCh}{' '}
+                    {dict.calculatedChSuffix}
                   </td>
-                  <td className="py-3 px-3 text-end text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {semClassif ? semClassif.label : ''}
-                  </td>
-                  <td className="py-3 px-3 text-end whitespace-nowrap">
-                    <span className={`text-sm font-extrabold font-mono tabular-nums ${semColor}`}>
-                      {semHasData ? formatGpaValue(previewStats.semGpa, scale) : '—'}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400 ms-1">
-                      {formatScaleDenominator(scale)}
-                    </span>
-                  </td>
-                  <td className="py-3 ps-2 pe-4" />
                 </tr>
               </tfoot>
             </table>
@@ -871,6 +932,15 @@ export function SimulatorView({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onApproveCourse(draftCourse.code, draftCourse)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-md bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                    title={dict.approveTransfer}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{dict.approveTransfer}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onRemoveActiveCourse(draftCourse.code)}
@@ -962,8 +1032,8 @@ export function SimulatorView({
 
             {/* Scrollable Drawer Body */}
             <div className="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800">
-              {/* Section 1: Grading Mode, Weight Audit & Add Item */}
-              <div className="px-5 py-3.5 space-y-2.5">
+              {/* Section 1: Grading Mode, Weight Audit, Extra Bonus & Add Item */}
+              <div className="px-5 py-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     {modeButtons.map((btn) => {
@@ -1001,8 +1071,8 @@ export function SimulatorView({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums ${
                         metrics.totalWeight === 100
@@ -1027,7 +1097,20 @@ export function SimulatorView({
                     )}
                   </div>
 
-                  {courseMode !== 'graded' && (
+                  {courseMode === 'graded' ? (
+                    <label className="inline-flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {dict.bonusPointsLbl} (+):
+                      </span>
+                      <FreeNumberInput
+                        value={Number(draftCourse.bonus) || 0}
+                        min={0}
+                        max={20}
+                        onChange={setDraftBonus}
+                        className="w-16 px-2 py-1 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-center text-emerald-700 dark:text-emerald-400 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                      />
+                    </label>
+                  ) : (
                     <span
                       className={`font-semibold ${
                         courseMode === 'P'
@@ -1041,11 +1124,69 @@ export function SimulatorView({
                 </div>
               </div>
 
-              {/* Section 2: Assessment Items Breakdown */}
+              {/* Section 2: Lost Points & Max Possible Ceiling + Realistic What-If Presets */}
+              {courseMode === 'graded' && maxCeilingGrade && (
+                <div className="px-5 py-3.5 bg-slate-50/40 dark:bg-slate-900/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-5 flex-wrap">
+                    <div>
+                      <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {dict.lostPointsLbl}
+                      </span>
+                      <span
+                        className={`text-sm font-extrabold font-mono tabular-nums ${
+                          metrics.lostPoints > 0
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {metrics.lostPoints > 0 ? `-${metrics.lostPoints}%` : '0%'}
+                      </span>
+                    </div>
+
+                    <div className="ps-5 border-s border-slate-200 dark:border-slate-800">
+                      <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {dict.maxPossibleLbl}
+                      </span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                          {metrics.maxPossibleTotal}%
+                        </span>
+                        <span
+                          className={`text-xs font-extrabold font-mono ${maxCeilingGrade.colorClass}`}
+                        >
+                          ({maxCeilingGrade.letter})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {hasUngradedItems && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => applyDraftWhatIf(1)}
+                        className="px-2.5 py-1.5 rounded-md bg-white dark:bg-[#111827] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 transition-colors whitespace-nowrap"
+                      >
+                        {dict.presetBest}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyDraftWhatIf(0.8)}
+                        className="px-2.5 py-1.5 rounded-md bg-white dark:bg-[#111827] hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-[#1E40AF] dark:text-[#60A5FA] transition-colors whitespace-nowrap"
+                      >
+                        {dict.presetMid}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Section 3: Assessment Breakdown Items (Decoupled Score/Max vs Independent Weight %) */}
               <div className="divide-y divide-slate-200/80 dark:divide-slate-800 px-5">
                 {draftCourse.items.map((item, idx) => {
-                  const max = Number(item.max) || 1;
+                  const max = Math.max(1, Number(item.max) || 1);
                   const score = Math.min(Math.max(Number(item.score) || 0, 0), max);
+                  const weight = Math.max(0, Number(item.weight) || 0);
 
                   return (
                     <div key={item.id + idx} className="py-3.5 space-y-2.5">
@@ -1109,7 +1250,7 @@ export function SimulatorView({
                       </div>
 
                       <div className="grid grid-cols-12 items-center gap-3">
-                        <div className="col-span-12 sm:col-span-6">
+                        <div className="col-span-12 sm:col-span-5">
                           <PrecisionSlider
                             value={score}
                             min={0}
@@ -1121,39 +1262,47 @@ export function SimulatorView({
                           />
                         </div>
 
-                        <div className="col-span-7 sm:col-span-3 flex items-center gap-1.5">
+                        {/* Decoupled Exam Score / Exam Max */}
+                        <div className="col-span-7 sm:col-span-4 flex items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                            {dict.examScoreLbl}
+                          </span>
                           <FreeNumberInput
                             value={score}
                             min={0}
                             max={max}
                             onChange={(v) => updateDraftItem(idx, { score: v })}
-                            className="w-full px-2 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                            className="w-full px-1.5 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                           />
                           <span className="text-xs font-mono text-slate-400">/</span>
                           <FreeNumberInput
                             value={max}
                             min={1}
-                            max={200}
-                            onChange={(v) =>
+                            max={500}
+                            onChange={(v) => {
+                              const nextMax = Math.max(1, v);
                               updateDraftItem(idx, {
-                                max: Math.max(1, v),
-                                weight: Math.max(1, v),
-                              })
-                            }
-                            className="w-full px-2 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center text-slate-600 dark:text-slate-300 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                                max: nextMax,
+                                score: Math.min(score, nextMax),
+                              });
+                            }}
+                            className="w-full px-1.5 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center text-slate-600 dark:text-slate-300 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                           />
                         </div>
 
-                        <div className="col-span-5 sm:col-span-3 text-end text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                          {state.lang === 'ar'
-                            ? 'الوزن'
-                            : state.lang === 'fr'
-                              ? 'Poids'
-                              : 'Weight'}
-                          :{' '}
-                          <strong className="text-slate-900 dark:text-slate-100">
-                            {item.weight}%
-                          </strong>
+                        {/* Independent Weight % Input */}
+                        <div className="col-span-5 sm:col-span-3 flex items-center justify-end gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                            {dict.weightShortLbl}
+                          </span>
+                          <FreeNumberInput
+                            value={weight}
+                            min={0}
+                            max={100}
+                            onChange={(v) => updateDraftItem(idx, { weight: Math.max(0, v) })}
+                            className="w-16 px-1.5 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                          />
+                          <span className="text-xs font-mono text-slate-400">%</span>
                         </div>
                       </div>
                     </div>
@@ -1161,75 +1310,21 @@ export function SimulatorView({
                 })}
               </div>
 
-              {/* Section 3: Guaranteed vs Remaining Bar + What-If Presets */}
-              {courseMode === 'graded' && (
-                <div className="px-5 py-4 space-y-3 bg-slate-50/40 dark:bg-slate-900/20">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                        {dict.guaranteedLbl}: {metrics.guaranteedScore}%
-                      </span>
-                      <span className="text-slate-500 dark:text-slate-400">
-                        {dict.simulatedLbl}: +{simOnlyContribution}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-xs bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
-                      <div
-                        className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, metrics.guaranteedScore))}%`,
-                        }}
-                      />
-                      <div
-                        className="h-full bg-[#1B365D] dark:bg-[#3B82F6] opacity-75 transition-all duration-300"
-                        style={{
-                          width: `${Math.min(
-                            100 - Math.min(100, metrics.guaranteedScore),
-                            Math.max(0, simOnlyContribution)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {hasUngradedItems && (
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => applyDraftWhatIf(1)}
-                        className="px-2 py-1.5 rounded-md bg-white dark:bg-[#111827] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 transition-colors whitespace-nowrap"
-                      >
-                        {dict.presetBest}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyDraftWhatIf(0.8)}
-                        className="px-2 py-1.5 rounded-md bg-white dark:bg-[#111827] hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-[#1E40AF] dark:text-[#60A5FA] transition-colors whitespace-nowrap"
-                      >
-                        {dict.presetMid}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyDraftWhatIf(0)}
-                        className="px-2 py-1.5 rounded-md bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors whitespace-nowrap"
-                      >
-                        {dict.presetZero}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Section 4: Required on Final Exam (Compact Clickable Rows) */}
+              {/* Section 4: Required on Final Exam (Bonus & Independent-Max Aware) */}
               {courseMode === 'graded' && finalItem && finalWeight > 0 && (
                 <div className="px-5 py-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {dict.requiredFinalTitle}
                     </h3>
                     <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                       {dict.courseworkLabel}: {Number(courseworkEarned.toFixed(1))} /{' '}
                       {courseworkWeight}
+                      {courseBonus > 0 && (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold ms-1">
+                          (+{courseBonus})
+                        </span>
+                      )}
                     </span>
                   </div>
 
@@ -1239,7 +1334,7 @@ export function SimulatorView({
 
                   <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
                     {targets.map((t) => {
-                      const needWeight = t.minPct - courseworkEarned;
+                      const needWeight = t.minPct - effectiveCoursework;
                       const needRaw = (needWeight / finalWeight) * finalMax;
                       const secured = needWeight <= 0;
                       const impossible = needWeight > finalWeight + 0.001;
@@ -1310,19 +1405,6 @@ export function SimulatorView({
                   </div>
                 </div>
               )}
-
-              {/* Section 5: Approve & Transfer to Completed Courses */}
-              <div className="px-5 py-4 flex items-center justify-between gap-3 bg-slate-50/40 dark:bg-slate-900/20">
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{dict.quickTip}</p>
-                <button
-                  type="button"
-                  onClick={() => onApproveCourse(draftCourse.code, draftCourse)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{dict.approveTransfer}</span>
-                </button>
-              </div>
             </div>
 
             {/* Sticky Drawer Footer: Explicit Save Changes & Discard Bar */}

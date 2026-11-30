@@ -297,4 +297,13 @@ export const en: LocaleDict = {
   ledgerTitle: 'Semester Grade Ledger',
   ledgerClickHint: 'Select any course row to open the grade & final exam inspector',
   progressCol: 'Score Progress',
+  impactCol: 'GPA Impact',
+  maxGradeReached: 'Maxed',
+  lostPointsLbl: 'Lost (Graded)',
+  maxPossibleLbl: 'Max Possible',
+  bonusPointsLbl: 'Extra Bonus',
+  examScoreLbl: 'Score',
+  weightShortLbl: 'Weight',
+  maxAchievableGpaLbl: 'Max achievable at graduation',
+  totalEnrolledSummaryLbl: 'Semester Total',
 };

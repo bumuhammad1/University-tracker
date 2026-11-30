@@ -450,30 +450,35 @@ export function getTargetPresets(
   switch (scale) {
     case 'five':
       return [
-        { label: lang === 'ar' ? 'مرتبة الشرف 4.75' : 'Honors 4.75', value: 4.75 },
-        { label: lang === 'ar' ? 'امتياز 4.50' : 'Excellent 4.50', value: 4.5 },
-        { label: lang === 'ar' ? 'جيد جداً 3.75' : 'Very Good 3.75', value: 3.75 },
+        { label: '5.00', value: 5.0 },
+        { label: lang === 'ar' ? 'شرف 4.75' : '4.75', value: 4.75 },
+        { label: lang === 'ar' ? 'امتياز 4.50' : '4.50', value: 4.5 },
+        { label: lang === 'ar' ? 'جيد جداً 3.75' : '3.75', value: 3.75 },
       ];
     case 'four_three':
       return [
+        { label: '4.33 (A+)', value: 4.33 },
         { label: '4.00 (A)', value: 4.0 },
         { label: '3.70 (A-)', value: 3.7 },
         { label: '3.30 (B+)', value: 3.3 },
       ];
     case 'percentage':
       return [
-        { label: lang === 'ar' ? 'ممتاز 90%' : '90% Excellent', value: 90 },
-        { label: lang === 'ar' ? 'جيد جداً 80%' : '80% Very Good', value: 80 },
-        { label: lang === 'ar' ? 'جيد 70%' : '70% Good', value: 70 },
+        { label: '100%', value: 100 },
+        { label: lang === 'ar' ? 'ممتاز 90%' : '90%', value: 90 },
+        { label: lang === 'ar' ? 'جيد جداً 80%' : '80%', value: 80 },
+        { label: lang === 'ar' ? 'جيد 70%' : '70%', value: 70 },
       ];
     case 'twenty':
       return [
-        { label: lang === 'ar' ? 'حسن جداً 16' : '16/20 TB', value: 16 },
-        { label: lang === 'ar' ? 'حسن 14' : '14/20 Bien', value: 14 },
-        { label: lang === 'ar' ? 'مستحسن 12' : '12/20 AB', value: 12 },
+        { label: '18/20', value: 18 },
+        { label: lang === 'ar' ? 'حسن جداً 16' : '16/20', value: 16 },
+        { label: lang === 'ar' ? 'حسن 14' : '14/20', value: 14 },
+        { label: lang === 'ar' ? 'مستحسن 12' : '12/20', value: 12 },
       ];
     case 'ten':
       return [
+        { label: '10.0', value: 10.0 },
         { label: '9.0', value: 9.0 },
         { label: '8.0', value: 8.0 },
         { label: '7.0', value: 7.0 },
@@ -486,17 +491,19 @@ export function getTargetPresets(
       ];
     case 'german':
       return [
-        { label: '1.3 (Sehr Gut)', value: 1.3 },
-        { label: '2.0 (Gut)', value: 2.0 },
+        { label: '1.0', value: 1.0 },
+        { label: '1.3', value: 1.3 },
+        { label: '2.0', value: 2.0 },
         { label: '2.5', value: 2.5 },
       ];
     case 'minus':
     case 'standard':
     default:
       return [
-        { label: lang === 'ar' ? 'شرف 3.75' : '3.75 Honors', value: 3.75 },
-        { label: lang === 'ar' ? 'امتياز 3.50' : '3.50 Very Good', value: 3.5 },
-        { label: lang === 'ar' ? 'جيد جداً 3.00' : '3.00 Good', value: 3.0 },
+        { label: '4.00', value: 4.0 },
+        { label: lang === 'ar' ? 'شرف 3.75' : '3.75', value: 3.75 },
+        { label: lang === 'ar' ? 'امتياز 3.50' : '3.50', value: 3.5 },
+        { label: lang === 'ar' ? 'جيد جداً 3.00' : '3.00', value: 3.0 },
       ];
   }
 }
@@ -634,10 +641,11 @@ export function calcCourseMetrics(course: ActiveCourse, scale: GradingScale): Co
   let guaranteedWeight = 0;
   let projectedTotal = 0;
   let totalWeight = 0;
+  let lostWeighted = 0;
 
   for (const item of course.items || []) {
-    const max = Number(item.max) || 1;
-    const w = Number(item.weight) || 0;
+    const max = Math.max(0.01, Number(item.max) || 1);
+    const w = Math.max(0, Number(item.weight) || 0);
     const s = Math.min(Math.max(Number(item.score) || 0, 0), max);
     const weighted = (s / max) * w;
 
@@ -647,18 +655,71 @@ export function calcCourseMetrics(course: ActiveCourse, scale: GradingScale): Co
     if (item.graded) {
       guaranteedScore += weighted;
       guaranteedWeight += w;
+      lostWeighted += Math.max(0, w - weighted);
     }
   }
 
-  const normalizedPct = totalWeight > 0 ? (projectedTotal / totalWeight) * 100 : 0;
-  const grade = getGradeInfo(normalizedPct, scale);
+  const bonus = Math.min(20, Math.max(0, Number(course.bonus) || 0));
+  const basePct = totalWeight > 0 ? (projectedTotal / totalWeight) * 100 : 0;
+  const lostPct = totalWeight > 0 ? (lostWeighted / totalWeight) * 100 : 0;
+  const guaranteedPct = totalWeight > 0 ? (guaranteedScore / totalWeight) * 100 : 0;
+
+  const finalPct = Math.min(100, basePct + bonus);
+  const maxPossiblePct = Math.min(100, Math.max(0, 100 - lostPct + bonus));
+  const grade = getGradeInfo(finalPct, scale);
 
   return {
-    guaranteedScore: Number(guaranteedScore.toFixed(1)),
+    guaranteedScore: Number(Math.min(100, guaranteedPct).toFixed(1)),
     guaranteedWeight,
-    projectedTotal: Number(normalizedPct.toFixed(1)),
-    totalWeight,
+    projectedTotal: Number(finalPct.toFixed(1)),
+    totalWeight: Number(totalWeight.toFixed(1)),
+    lostPoints: Number(lostPct.toFixed(1)),
+    maxPossibleTotal: Number(maxPossiblePct.toFixed(1)),
+    bonus: Number(bonus.toFixed(1)),
     grade,
+  };
+}
+
+export interface CourseGpaStepImpact {
+  status: 'excluded' | 'maxed' | 'gain';
+  nextLabel?: string;
+  delta?: number;
+}
+
+export function getCourseGpaStepImpact(
+  course: ActiveCourse,
+  metrics: CourseMetrics,
+  scale: GradingScale,
+  totalGpaCh: number
+): CourseGpaStepImpact {
+  const ch = Number(course.ch) || 0;
+  if (course.nonGpaStatus || ch <= 0 || totalGpaCh <= 0 || metrics.totalWeight <= 0) {
+    return { status: 'excluded' };
+  }
+
+  if (!isNumericScale(scale)) {
+    const options = getLetterGradeOptions(scale);
+    const idx = options.findIndex((o) => o.letter === metrics.grade.letter);
+    if (idx <= 0) {
+      return { status: 'maxed' };
+    }
+    const nextOpt = options[idx - 1];
+    const pointGain = nextOpt.points - metrics.grade.points;
+    const delta = (pointGain * ch) / totalGpaCh;
+    return { status: 'gain', nextLabel: nextOpt.letter, delta };
+  }
+
+  if (metrics.projectedTotal >= 99.5) {
+    return { status: 'maxed' };
+  }
+  const nextPct = Math.min(100, metrics.projectedTotal + 10);
+  const nextGrade = getGradeInfo(nextPct, scale);
+  const pointDiff = nextGrade.points - metrics.grade.points;
+  const delta = (pointDiff * ch) / totalGpaCh;
+  return {
+    status: 'gain',
+    nextLabel: '+10%',
+    delta,
   };
 }
 

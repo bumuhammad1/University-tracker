@@ -297,4 +297,13 @@ export const fr: LocaleDict = {
   ledgerTitle: 'Relevé des notes du semestre',
   ledgerClickHint: 'Cliquez sur un cours pour ouvrir le panneau de modification et l’examen final',
   progressCol: 'Progression',
+  impactCol: 'Impact GPA',
+  maxGradeReached: 'Maximum',
+  lostPointsLbl: 'Points perdus',
+  maxPossibleLbl: 'Plafond possible',
+  bonusPointsLbl: 'Bonus',
+  examScoreLbl: 'Note',
+  weightShortLbl: 'Poids',
+  maxAchievableGpaLbl: 'Moyenne max atteignable',
+  totalEnrolledSummaryLbl: 'Total du semestre',
 };

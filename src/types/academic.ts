@@ -34,6 +34,7 @@ export interface ActiveCourse {
   pendingExcuse: boolean;
   excuseNote: string;
   nonGpaStatus?: NonGpaStatus | null;
+  bonus?: number;
   items: AssessmentItem[];
 }
 
@@ -157,6 +158,9 @@ export interface CourseMetrics {
   guaranteedWeight: number;
   projectedTotal: number;
   totalWeight: number;
+  lostPoints: number;
+  maxPossibleTotal: number;
+  bonus: number;
   grade: GradeInfo;
 }
 

@@ -294,4 +294,7 @@ export const en: LocaleDict = {
   targetGpaShort: 'Target GPA',
   vsCurrentGpa: 'vs current',
   saveBeforeLeaveHint: 'Save or discard your changes first',
+  ledgerTitle: 'Semester Grade Ledger',
+  ledgerClickHint: 'Select any course row to open the grade & final exam inspector',
+  progressCol: 'Score Progress',
 };

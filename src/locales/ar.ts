@@ -292,6 +292,9 @@ export const ar = {
   targetGpaShort: 'المعدل المستهدف',
   vsCurrentGpa: 'عن الحالي',
   saveBeforeLeaveHint: 'اضغط حفظ التغييرات أو تراجع أولاً',
+  ledgerTitle: 'كشف درجات الفصل',
+  ledgerClickHint: 'اضغط على أي مقرر لفتح لوحة التعديل وحساب الفاينل',
+  progressCol: 'تقدم الدرجات',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

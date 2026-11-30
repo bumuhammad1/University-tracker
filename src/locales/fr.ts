@@ -294,4 +294,7 @@ export const fr: LocaleDict = {
   targetGpaShort: 'Moyenne cible',
   vsCurrentGpa: 'vs actuel',
   saveBeforeLeaveHint: 'Enregistrez ou annulez vos modifications d’abord',
+  ledgerTitle: 'Relevé des notes du semestre',
+  ledgerClickHint: 'Cliquez sur un cours pour ouvrir le panneau de modification et l’examen final',
+  progressCol: 'Progression',
 };

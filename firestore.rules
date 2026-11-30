@@ -66,7 +66,7 @@ service cloud.firestore {
         && cfg.majorName is string && cfg.majorName.size() <= 160
         && (!('degreeLevel' in cfg) || (cfg.degreeLevel is string && cfg.degreeLevel in ['bachelor', 'master', 'diploma']))
         && cfg.totalCh is number && cfg.totalCh >= 1 && cfg.totalCh <= 400
-        && cfg.scale is string && cfg.scale in ['standard', 'minus', 'five']
+        && cfg.scale is string && cfg.scale in ['standard', 'minus', 'five', 'four_three', 'percentage', 'twenty', 'ten', 'uk', 'german']
         && (!('internshipEnabled' in cfg) || cfg.internshipEnabled is bool)
         && cfg.internshipCh is number && cfg.internshipCh >= 0 && cfg.internshipCh <= 400
         && cfg.absenceLimit is number && cfg.absenceLimit >= 0 && cfg.absenceLimit <= 100
@@ -127,7 +127,7 @@ service cloud.firestore {
         && data.theme is string && data.theme in ['dark', 'light']
         && isValidConfig(data.config)
         && data.prevCh is number && data.prevCh >= 0 && data.prevCh <= 400
-        && data.prevGpa is number && data.prevGpa >= 0 && data.prevGpa <= 5
+        && data.prevGpa is number && data.prevGpa >= 0 && data.prevGpa <= 100
         && data.plannerStartTerm is string && data.plannerStartTerm.size() <= 32
         && data.plannerRegCh is number && data.plannerRegCh >= 0 && data.plannerRegCh <= 30
         && data.plannerSumCh is number && data.plannerSumCh >= 0 && data.plannerSumCh <= 18

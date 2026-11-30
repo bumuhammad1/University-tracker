@@ -25,6 +25,7 @@ import {
   PlanCourseModal,
   SettingsModal,
   UniversityIdentityModal,
+  type CompletedGradeSavePayload,
   type SettingsTab,
 } from './components/Modals';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
@@ -73,7 +74,8 @@ import {
   calcOverallStats,
   decodeTemplatePayload,
   encodeTemplatePayload,
-  getGradeInfo,
+  formatGpaValue,
+  isValidGradingScale,
   normalizeCodeKey,
   recalculateGatewayUnlocks,
   syncArchiveWithPlan,
@@ -134,10 +136,7 @@ function hydrateState(raw: unknown): AppState {
         ? rawConfig.degreeLevel
         : 'bachelor',
     totalCh: Number(rawConfig.totalCh) > 0 ? Number(rawConfig.totalCh) : DEFAULT_CONFIG.totalCh,
-    scale:
-      rawConfig.scale === 'minus' || rawConfig.scale === 'five' || rawConfig.scale === 'standard'
-        ? rawConfig.scale
-        : 'standard',
+    scale: isValidGradingScale(rawConfig.scale) ? rawConfig.scale : 'standard',
     internshipEnabled:
       typeof rawConfig.internshipEnabled === 'boolean'
         ? rawConfig.internshipEnabled
@@ -184,10 +183,7 @@ function hydrateState(raw: unknown): AppState {
         ? data.planFilter
         : 'all',
     planViewMode: data.planViewMode === 'table' ? 'table' : 'cards',
-    selectedSimCode:
-      typeof data.selectedSimCode === 'string' && data.selectedSimCode
-        ? data.selectedSimCode
-        : activeCourses[0]?.code || '',
+    selectedSimCode: typeof data.selectedSimCode === 'string' ? data.selectedSimCode : '',
     curriculumProfiles: Array.isArray(data.curriculumProfiles)
       ? (data.curriculumProfiles as CurriculumProfile[])
       : [],
@@ -494,7 +490,7 @@ export default function App() {
             ...prev,
             activeCourses: nextActive,
             selectedSimCode:
-              prev.selectedSimCode === code ? nextActive[0]?.code || '' : prev.selectedSimCode,
+              prev.selectedSimCode === code ? '' : prev.selectedSimCode,
             plan: nextPlan,
           };
         });
@@ -571,6 +567,16 @@ export default function App() {
     }));
   };
 
+  const handleSaveCourseDraft = (updatedCourse: ActiveCourse) => {
+    setState((prev) => ({
+      ...prev,
+      activeCourses: prev.activeCourses.map((c) =>
+        normalizeCodeKey(c.code) === normalizeCodeKey(updatedCourse.code) ? updatedCourse : c
+      ),
+    }));
+    showToast(dict.changesSavedToast);
+  };
+
   const handleUpdateAttendance = (code: string, value: number) => {
     const safe = Math.min(100, Math.max(0, value));
     setState((prev) => ({
@@ -605,14 +611,23 @@ export default function App() {
     }));
   };
 
-  const handleApproveCourse = (code: string) => {
-    const course = state.activeCourses.find(
-      (c) => normalizeCodeKey(c.code) === normalizeCodeKey(code)
-    );
+  const handleApproveCourse = (code: string, courseOverride?: ActiveCourse) => {
+    const course =
+      courseOverride ||
+      state.activeCourses.find((c) => normalizeCodeKey(c.code) === normalizeCodeKey(code));
     if (!course) return;
 
-    const metrics = calcCourseMetrics(course, state.config.scale);
+    const scale = state.config.scale;
+    const metrics = calcCourseMetrics(course, scale);
     const termLabel = getDefaultTermLabel(state.lang);
+    const nonGpa = course.nonGpaStatus || null;
+
+    const nextPlanStatus: CourseStatus =
+      nonGpa === 'NP' ? 'no_pass' : nonGpa === 'W' ? 'withdrawn' : 'completed';
+    const nextLetter = nonGpa || metrics.grade.letter;
+    const nextPoints = nonGpa ? null : metrics.grade.points;
+    const nextScore = nonGpa ? null : metrics.projectedTotal;
+    const shouldArchive = nextPlanStatus === 'completed';
 
     setState((prev) => {
       const nextActive = prev.activeCourses.filter(
@@ -624,11 +639,12 @@ export default function App() {
             normalizeCodeKey(p.code) === normalizeCodeKey(code)
               ? {
                   ...p,
-                  status: 'completed' as CourseStatus,
+                  status: nextPlanStatus,
                   term: p.term || termLabel,
-                  finalScore: metrics.projectedTotal,
-                  finalLetter: metrics.grade.letter,
-                  finalPoints: metrics.grade.points,
+                  finalScore: nextScore,
+                  finalLetter: nextLetter,
+                  finalPoints: nextPoints,
+                  gradeScale: scale,
                 }
               : p
           )
@@ -640,70 +656,87 @@ export default function App() {
               ch: course.ch,
               cat: 'major',
               prereqs: [],
-              status: 'completed',
+              status: nextPlanStatus,
               term: termLabel,
-              finalScore: metrics.projectedTotal,
-              finalLetter: metrics.grade.letter,
-              finalPoints: metrics.grade.points,
+              finalScore: nextScore,
+              finalLetter: nextLetter,
+              finalPoints: nextPoints,
+              gradeScale: scale,
             },
           ]);
 
-      const archiveItem: CompletedArchiveItem = {
-        code: course.code,
-        name: course.name,
-        ch: course.ch,
-        finalScore: metrics.projectedTotal,
-        finalLetter: metrics.grade.letter,
-        finalPoints: metrics.grade.points,
-        term: termLabel,
-        savedCourseData: course,
-      };
+      const filteredArchive = prev.completedArchive.filter(
+        (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
+      );
 
-      const nextArchive = [
-        archiveItem,
-        ...prev.completedArchive.filter(
-          (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
-        ),
-      ];
+      const nextArchive = shouldArchive
+        ? [
+            {
+              code: course.code,
+              name: course.name,
+              ch: course.ch,
+              finalScore: nextScore,
+              finalLetter: nextLetter,
+              finalPoints: nextPoints,
+              gradeScale: scale,
+              term: termLabel,
+              savedCourseData: course,
+            } as CompletedArchiveItem,
+            ...filteredArchive,
+          ]
+        : filteredArchive;
 
       return {
         ...prev,
         activeCourses: nextActive,
-        selectedSimCode: nextActive[0]?.code || '',
+        selectedSimCode: '',
         plan: nextPlan,
         completedArchive: nextArchive,
       };
     });
 
-    showToast(`${course.code} → ${metrics.grade.letter} (${metrics.projectedTotal}%)`);
+    showToast(
+      nonGpa
+        ? `${course.code} → ${nonGpa}`
+        : `${course.code} → ${nextLetter} (${formatGpaValue(metrics.grade.points, scale)})`
+    );
   };
 
-  const handleEditCompletedSave = (code: string, score: number, term: string) => {
-    const grade = getGradeInfo(score, state.config.scale);
+  const handleEditCompletedSave = (code: string, payload: CompletedGradeSavePayload) => {
+    const scale = state.config.scale;
+    const isNonEarning = payload.mode === 'NP' || payload.mode === 'W';
+    const nextPlanStatus: CourseStatus =
+      payload.mode === 'NP' ? 'no_pass' : payload.mode === 'W' ? 'withdrawn' : 'completed';
+
     setState((prev) => ({
       ...prev,
       plan: prev.plan.map((p) =>
         normalizeCodeKey(p.code) === normalizeCodeKey(code)
           ? {
               ...p,
-              finalScore: score,
-              finalLetter: grade.letter,
-              finalPoints: grade.points,
-              term,
+              status: nextPlanStatus,
+              finalScore: payload.finalScore,
+              finalLetter: payload.finalLetter,
+              finalPoints: payload.finalPoints,
+              gradeScale: scale,
+              term: payload.term,
             }
           : p
       ),
-      completedArchive: prev.completedArchive.map((a) =>
-        normalizeCodeKey(a.code) === normalizeCodeKey(code)
-          ? {
-              ...a,
-              finalScore: score,
-              finalLetter: grade.letter,
-              finalPoints: grade.points,
-              term,
-            }
-          : a
-      ),
+      completedArchive: isNonEarning
+        ? prev.completedArchive.filter((a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code))
+        : prev.completedArchive.map((a) =>
+            normalizeCodeKey(a.code) === normalizeCodeKey(code)
+              ? {
+                  ...a,
+                  finalScore: payload.finalScore,
+                  finalLetter: payload.finalLetter,
+                  finalPoints: payload.finalPoints,
+                  gradeScale: scale,
+                  term: payload.term,
+                }
+              : a
+          ),
     }));
   };
 
@@ -1409,13 +1442,8 @@ export default function App() {
               onSelectCourse={(code) => setState((prev) => ({ ...prev, selectedSimCode: code }))}
               onOpenAddCourse={() => setAddActiveOpen(true)}
               onRemoveActiveCourse={handleRemoveActiveCourse}
-              onUpdateItem={handleUpdateItem}
-              onMoveItem={handleMoveItem}
-              onAddItem={handleAddItem}
-              onDeleteItem={handleDeleteItem}
-              onUpdateAttendance={handleUpdateAttendance}
+              onSaveCourseDraft={handleSaveCourseDraft}
               onApproveCourse={handleApproveCourse}
-              onOpenCompletedTab={() => setState((prev) => ({ ...prev, activeTab: 'completed' }))}
             />
           )}
 
@@ -1508,8 +1536,10 @@ export default function App() {
       />
 
       <EditCompletedModal
-        key={editingCompleted?.code || 'none'}
+        key={editingCompleted ? `${editingCompleted.code}-${state.config.scale}` : 'none'}
         item={editingCompleted}
+        scale={state.config.scale}
+        lang={state.lang}
         dict={dict}
         onClose={() => setEditingCompleted(null)}
         onSave={handleEditCompletedSave}

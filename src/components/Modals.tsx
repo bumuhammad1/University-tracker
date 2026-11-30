@@ -33,10 +33,22 @@ import type {
   CurriculumProfile,
   DegreeLevel,
   GradingScale,
+  Language,
   PlanCourse,
   UniversityConfig,
 } from '../types/academic';
-import { parseCurriculumText } from '../utils/academicEngine';
+import {
+  formatGpaValue,
+  getGradeInfo,
+  getGradeInfoFromNumericValue,
+  getLetterGradeOptions,
+  getScaleBounds,
+  getScaleClassification,
+  isNumericScale,
+  isReverseScale,
+  numericValueToApproxPct,
+  parseCurriculumText,
+} from '../utils/academicEngine';
 import {
   extractCurriculumSmart,
   type ExtractedPlanSummary,
@@ -540,22 +552,127 @@ export function PlanCourseModal({
   );
 }
 
-/* 3. Edit Completed Course Modal */
+export interface CompletedGradeSavePayload {
+  mode: 'grade' | 'P' | 'NP' | 'W';
+  finalScore: number | null;
+  finalLetter: string;
+  finalPoints: number | null;
+  term: string;
+}
+
+/* 3. Edit Completed Course Modal — Supports All 9 Scales + Universal P / NP / W */
 export function EditCompletedModal({
   item,
+  scale,
+  lang,
   dict,
   onClose,
   onSave,
 }: {
   item: CompletedArchiveItem | null;
+  scale: GradingScale;
+  lang: Language;
   dict: LocaleDict;
   onClose: () => void;
-  onSave: (code: string, score: number, term: string) => void;
+  onSave: (code: string, payload: CompletedGradeSavePayload) => void;
 }) {
-  const [score, setScore] = useState(typeof item?.finalScore === 'number' ? item.finalScore : 85);
+  const numericMode = isNumericScale(scale);
+  const bounds = getScaleBounds(scale);
+  const letterOptions = getLetterGradeOptions(scale);
+
+  const initialMode = (): 'grade' | 'P' | 'NP' | 'W' => {
+    const raw = String(item?.finalLetter || '').trim().toUpperCase();
+    if (raw === 'P' || raw === 'PASS') return 'P';
+    if (raw === 'NP' || raw === 'NO PASS') return 'NP';
+    if (raw === 'W' || raw === 'WITHDRAWN') return 'W';
+    return 'grade';
+  };
+
+  const initialLetter = (): string => {
+    const raw = String(item?.finalLetter || '').trim().toUpperCase();
+    const match = letterOptions.find((o) => o.letter.toUpperCase() === raw);
+    if (match) return match.letter;
+    if (typeof item?.finalScore === 'number') {
+      return getGradeInfo(item.finalScore, scale).letter;
+    }
+    return letterOptions[0]?.letter || 'A';
+  };
+
+  const initialNumericValue = (): number => {
+    if (
+      typeof item?.finalPoints === 'number' &&
+      (!item.gradeScale || item.gradeScale === scale) &&
+      item.finalPoints >= bounds.min &&
+      item.finalPoints <= bounds.max
+    ) {
+      return item.finalPoints;
+    }
+    if (typeof item?.finalScore === 'number') {
+      return getGradeInfo(item.finalScore, scale).points;
+    }
+    if (scale === 'german') return 2.0;
+    if (scale === 'twenty') return 14;
+    if (scale === 'ten') return 8;
+    return 85;
+  };
+
+  const [mode, setMode] = useState<'grade' | 'P' | 'NP' | 'W'>(initialMode);
+  const [selectedLetter, setSelectedLetter] = useState<string>(initialLetter);
+  const [numericVal, setNumericVal] = useState<number>(initialNumericValue);
   const [term, setTerm] = useState(item?.term || '');
 
   if (!item) return null;
+
+  const liveNumericInfo = getGradeInfoFromNumericValue(numericVal, scale);
+  const liveClassif = getScaleClassification(liveNumericInfo.points, scale, lang, true);
+  const selectedLetterOpt =
+    letterOptions.find((o) => o.letter === selectedLetter) || letterOptions[0];
+
+  const handleSave = () => {
+    const cleanTerm = term.trim();
+    if (mode === 'P' || mode === 'NP' || mode === 'W') {
+      onSave(item.code, {
+        mode,
+        finalScore: null,
+        finalLetter: mode,
+        finalPoints: null,
+        term: cleanTerm,
+      });
+      onClose();
+      return;
+    }
+
+    if (numericMode) {
+      const clamped = Math.min(bounds.max, Math.max(bounds.min, Number(numericVal) || bounds.min));
+      const info = getGradeInfoFromNumericValue(clamped, scale);
+      onSave(item.code, {
+        mode: 'grade',
+        finalScore: numericValueToApproxPct(clamped, scale),
+        finalLetter: info.letter,
+        finalPoints: info.points,
+        term: cleanTerm,
+      });
+      onClose();
+      return;
+    }
+
+    const opt = selectedLetterOpt || letterOptions[0];
+    onSave(item.code, {
+      mode: 'grade',
+      finalScore: opt.minPct > 0 ? Math.min(100, opt.minPct + 2) : 50,
+      finalLetter: opt.letter,
+      finalPoints: opt.points,
+      term: cleanTerm,
+    });
+    onClose();
+  };
+
+  const modeButtons: { id: 'grade' | 'P' | 'NP' | 'W'; label: string }[] = [
+    { id: 'grade', label: dict.gradingModeGraded },
+    { id: 'P', label: 'P' },
+    { id: 'NP', label: 'NP' },
+    { id: 'W', label: 'W' },
+  ];
 
   return (
     <ModalShell
@@ -564,19 +681,97 @@ export function EditCompletedModal({
       subtitle={item.name}
       onClose={onClose}
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
+        {/* Universal Grading Mode Selector (Graded | P | NP | W) */}
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-            {dict.projected} (0 - 100%)
+            {dict.gradeModeLbl}
           </label>
-          <FreeNumberInput
-            value={score}
-            min={0}
-            max={100}
-            onChange={setScore}
-            className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
-          />
+          <div className="grid grid-cols-4 gap-1.5">
+            {modeButtons.map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setMode(btn.id)}
+                className={`py-2 px-2 rounded-md text-xs font-bold border transition-colors ${
+                  mode === btn.id
+                    ? btn.id === 'P'
+                      ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600'
+                      : btn.id === 'NP' || btn.id === 'W'
+                        ? 'bg-red-700 dark:bg-red-600 text-white border-red-700 dark:border-red-600'
+                        : 'bg-[#1B365D] dark:bg-[#2563EB] text-white border-[#1B365D] dark:border-[#2563EB]'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+          {mode === 'P' && (
+            <p className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+              {dict.passCreditOnlyHint}
+            </p>
+          )}
+          {(mode === 'NP' || mode === 'W') && (
+            <p className="mt-1.5 text-[11px] font-medium text-red-700 dark:text-red-400">
+              {dict.noCreditHint}
+            </p>
+          )}
         </div>
+
+        {/* Dynamic Grade Input (Letter dropdown OR validated numeric field) */}
+        {mode === 'grade' && (
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {dict.directGradeLbl}{' '}
+              {numericMode && (
+                <span className="font-mono text-slate-400">
+                  ({bounds.min} – {bounds.max}
+                  {bounds.unitSuffix})
+                </span>
+              )}
+            </label>
+
+            {numericMode ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <FreeNumberInput
+                    value={numericVal}
+                    min={bounds.min}
+                    max={bounds.max}
+                    onChange={setNumericVal}
+                    className="flex-1 px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base font-extrabold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                  />
+                  {liveClassif && (
+                    <span
+                      className={`px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0 ${liveClassif.colorClass}`}
+                    >
+                      {liveClassif.label}
+                    </span>
+                  )}
+                </div>
+                {isReverseScale(scale) && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {dict.germanLowerBetterHint}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <select
+                value={selectedLetter}
+                onChange={(e) => setSelectedLetter(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+              >
+                {letterOptions.map((opt) => (
+                  <option key={opt.letter} value={opt.letter}>
+                    {opt.letter} — {opt.points.toFixed(2)} / {bounds.max.toFixed(2)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
             {dict.termLbl}
@@ -600,10 +795,7 @@ export function EditCompletedModal({
         </button>
         <button
           type="button"
-          onClick={() => {
-            onSave(item.code, score, term.trim());
-            onClose();
-          }}
+          onClick={handleSave}
           className="px-5 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold"
         >
           {dict.saveChanges}
@@ -1073,19 +1265,48 @@ export function SettingsModal({
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 {dict.gradingScaleLbl}
               </label>
               <select
                 value={draft.scale}
                 onChange={(e) => setDraft({ ...draft, scale: e.target.value as GradingScale })}
-                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                className="w-full px-3 py-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
               >
-                <option value="standard">{dict.scaleStandard}</option>
-                <option value="minus">{dict.scaleMinus}</option>
-                <option value="five">{dict.scaleFive}</option>
+                <optgroup label={dict.scaleGroupPoints}>
+                  <option value="standard">{dict.scaleStandard}</option>
+                  <option value="minus">{dict.scaleMinus}</option>
+                  <option value="five">{dict.scaleFive}</option>
+                  <option value="four_three">{dict.scaleFourThree}</option>
+                </optgroup>
+                <optgroup label={dict.scaleGroupNumeric}>
+                  <option value="percentage">{dict.scalePercentage}</option>
+                  <option value="twenty">{dict.scaleTwenty}</option>
+                  <option value="ten">{dict.scaleTen}</option>
+                  <option value="uk">{dict.scaleUk}</option>
+                  <option value="german">{dict.scaleGerman}</option>
+                </optgroup>
               </select>
+
+              {(() => {
+                const sb = getScaleBounds(draft.scale);
+                return (
+                  <div className="px-3 py-2 rounded-md bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="font-mono tabular-nums">
+                      {sb.min} – {sb.max}
+                      {sb.unitSuffix} · {dict.scalePassHint}:{' '}
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {isReverseScale(draft.scale) ? '≤ ' : '≥ '}
+                        {formatGpaValue(sb.passThreshold, draft.scale)}
+                      </strong>
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-500">
+                      P / NP / W ✓
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

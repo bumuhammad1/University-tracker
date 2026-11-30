@@ -12,86 +12,621 @@ import type {
   UniversityConfig,
 } from '../types/academic';
 
+export const ALL_GRADING_SCALES: GradingScale[] = [
+  'standard',
+  'minus',
+  'five',
+  'four_three',
+  'percentage',
+  'twenty',
+  'ten',
+  'uk',
+  'german',
+];
+
+export function isValidGradingScale(val: unknown): val is GradingScale {
+  return typeof val === 'string' && (ALL_GRADING_SCALES as string[]).includes(val);
+}
+
+export function isNumericScale(scale: GradingScale): boolean {
+  return (
+    scale === 'percentage' ||
+    scale === 'twenty' ||
+    scale === 'ten' ||
+    scale === 'uk' ||
+    scale === 'german'
+  );
+}
+
+export function isReverseScale(scale: GradingScale): boolean {
+  return scale === 'german';
+}
+
+export interface ScaleBounds {
+  min: number;
+  max: number;
+  best: number;
+  worst: number;
+  passThreshold: number;
+  decimals: number;
+  unitSuffix: string;
+}
+
+export function getScaleBounds(scale: GradingScale): ScaleBounds {
+  switch (scale) {
+    case 'five':
+      return { min: 0, max: 5, best: 5, worst: 0, passThreshold: 2.0, decimals: 2, unitSuffix: '' };
+    case 'four_three':
+      return { min: 0, max: 4.33, best: 4.33, worst: 0, passThreshold: 1.0, decimals: 2, unitSuffix: '' };
+    case 'percentage':
+      return { min: 0, max: 100, best: 100, worst: 0, passThreshold: 60, decimals: 1, unitSuffix: '%' };
+    case 'twenty':
+      return { min: 0, max: 20, best: 20, worst: 0, passThreshold: 10, decimals: 2, unitSuffix: '' };
+    case 'ten':
+      return { min: 0, max: 10, best: 10, worst: 0, passThreshold: 5, decimals: 2, unitSuffix: '' };
+    case 'uk':
+      return { min: 0, max: 100, best: 100, worst: 0, passThreshold: 40, decimals: 1, unitSuffix: '%' };
+    case 'german':
+      return { min: 1.0, max: 5.0, best: 1.0, worst: 5.0, passThreshold: 4.0, decimals: 2, unitSuffix: '' };
+    case 'minus':
+    case 'standard':
+    default:
+      return { min: 0, max: 4.0, best: 4.0, worst: 0, passThreshold: 1.0, decimals: 2, unitSuffix: '' };
+  }
+}
+
 export function getMaxScale(scale: GradingScale): number {
-  return scale === 'five' ? 5.0 : 4.0;
+  return getScaleBounds(scale).max;
+}
+
+export function formatGpaValue(value: number, scale: GradingScale): string {
+  const b = getScaleBounds(scale);
+  const safe = Number.isFinite(value) ? value : 0;
+  return `${safe.toFixed(b.decimals)}${b.unitSuffix}`;
+}
+
+export function formatScaleDenominator(scale: GradingScale): string {
+  switch (scale) {
+    case 'german':
+      return '1.0 - 5.0';
+    case 'percentage':
+    case 'uk':
+      return '/ 100%';
+    case 'twenty':
+      return '/ 20.00';
+    case 'ten':
+      return '/ 10.00';
+    case 'four_three':
+      return '/ 4.33';
+    case 'five':
+      return '/ 5.00';
+    case 'minus':
+    case 'standard':
+    default:
+      return '/ 4.00';
+  }
+}
+
+export function getGpaPerformanceTier(
+  value: number,
+  scale: GradingScale,
+  hasData: boolean
+): 'none' | 'high' | 'mid' | 'low' {
+  if (!hasData || !Number.isFinite(value)) return 'none';
+  switch (scale) {
+    case 'german':
+      if (value <= 2.5) return 'high';
+      if (value <= 4.0) return 'mid';
+      return 'low';
+    case 'uk':
+      if (value >= 60) return 'high';
+      if (value >= 40) return 'mid';
+      return 'low';
+    case 'percentage':
+      if (value >= 80) return 'high';
+      if (value >= 60) return 'mid';
+      return 'low';
+    case 'twenty':
+      if (value >= 14) return 'high';
+      if (value >= 10) return 'mid';
+      return 'low';
+    case 'ten':
+      if (value >= 7.5) return 'high';
+      if (value >= 5.0) return 'mid';
+      return 'low';
+    default: {
+      const max = getMaxScale(scale);
+      if (value >= max * 0.75) return 'high';
+      if (value >= max * 0.5) return 'mid';
+      return 'low';
+    }
+  }
+}
+
+export function getGpaColorClass(value: number, scale: GradingScale, hasData: boolean): string {
+  const tier = getGpaPerformanceTier(value, scale, hasData);
+  if (tier === 'none') return 'text-slate-400 dark:text-slate-500';
+  if (tier === 'high') return 'text-emerald-700 dark:text-emerald-400';
+  if (tier === 'mid') return 'text-slate-600 dark:text-slate-300';
+  return 'text-red-700 dark:text-red-400';
+}
+
+export function getGpaProgressPct(value: number, scale: GradingScale, hasData: boolean): number {
+  if (!hasData || !Number.isFinite(value)) return 0;
+  if (scale === 'german') {
+    const clamped = Math.min(5.0, Math.max(1.0, value));
+    return Math.round(((5.0 - clamped) / 4.0) * 100);
+  }
+  const max = getMaxScale(scale);
+  if (max <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((value / max) * 100)));
+}
+
+export function getScaleClassification(
+  value: number,
+  scale: GradingScale,
+  lang: Language,
+  hasData: boolean
+): { label: string; colorClass: string } | null {
+  if (!hasData || !Number.isFinite(value)) return null;
+
+  if (scale === 'percentage') {
+    if (value >= 90)
+      return {
+        label: lang === 'ar' ? 'ممتاز' : lang === 'fr' ? 'Excellent' : 'Excellent',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 80)
+      return {
+        label: lang === 'ar' ? 'جيد جداً' : lang === 'fr' ? 'Très Bien' : 'Very Good',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 70)
+      return {
+        label: lang === 'ar' ? 'جيد' : lang === 'fr' ? 'Bien' : 'Good',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    if (value >= 60)
+      return {
+        label: lang === 'ar' ? 'مقبول' : lang === 'fr' ? 'Passable' : 'Pass',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    return {
+      label: lang === 'ar' ? 'راسب' : lang === 'fr' ? 'Échec' : 'Fail',
+      colorClass: 'text-red-700 dark:text-red-400',
+    };
+  }
+
+  if (scale === 'twenty') {
+    if (value >= 16)
+      return {
+        label: lang === 'ar' ? 'حسن جداً' : lang === 'fr' ? 'Très Bien' : 'Very Good (TB)',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 14)
+      return {
+        label: lang === 'ar' ? 'حسن' : lang === 'fr' ? 'Bien' : 'Good (B)',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 12)
+      return {
+        label: lang === 'ar' ? 'مستحسن' : lang === 'fr' ? 'Assez Bien' : 'Fairly Good (AB)',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    if (value >= 10)
+      return {
+        label: lang === 'ar' ? 'مقبول' : lang === 'fr' ? 'Passable' : 'Pass',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    return {
+      label: lang === 'ar' ? 'راسب' : lang === 'fr' ? 'Ajourné' : 'Fail',
+      colorClass: 'text-red-700 dark:text-red-400',
+    };
+  }
+
+  if (scale === 'ten') {
+    if (value >= 9)
+      return {
+        label: lang === 'ar' ? 'امتياز' : lang === 'fr' ? 'Excellent' : 'Outstanding',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 7.5)
+      return {
+        label: lang === 'ar' ? 'جيد جداً' : lang === 'fr' ? 'Très Bien' : 'Distinction',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 6)
+      return {
+        label: lang === 'ar' ? 'جيد' : lang === 'fr' ? 'Bien' : 'First Class',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    if (value >= 5)
+      return {
+        label: lang === 'ar' ? 'مقبول' : lang === 'fr' ? 'Passable' : 'Pass',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    return {
+      label: lang === 'ar' ? 'راسب' : lang === 'fr' ? 'Échec' : 'Fail',
+      colorClass: 'text-red-700 dark:text-red-400',
+    };
+  }
+
+  if (scale === 'uk') {
+    if (value >= 70)
+      return {
+        label: lang === 'ar' ? '1st · مرتبة الشرف الأولى' : '1st · First-Class',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 60)
+      return {
+        label: lang === 'ar' ? '2:1 · الثانية العليا' : '2:1 · Upper Second',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value >= 50)
+      return {
+        label: lang === 'ar' ? '2:2 · الثانية الدنيا' : '2:2 · Lower Second',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    if (value >= 40)
+      return {
+        label: lang === 'ar' ? '3rd · الثالثة' : '3rd · Third-Class',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    return {
+      label: lang === 'ar' ? 'راسب · Fail' : 'Fail',
+      colorClass: 'text-red-700 dark:text-red-400',
+    };
+  }
+
+  if (scale === 'german') {
+    if (value <= 1.5)
+      return {
+        label: lang === 'ar' ? 'ممتاز · Sehr Gut' : 'Sehr Gut (Very Good)',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value <= 2.5)
+      return {
+        label: lang === 'ar' ? 'جيد · Gut' : 'Gut (Good)',
+        colorClass: 'text-emerald-700 dark:text-emerald-400',
+      };
+    if (value <= 3.5)
+      return {
+        label: lang === 'ar' ? 'مرضٍ · Befriedigend' : 'Befriedigend (Satisfactory)',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    if (value <= 4.0)
+      return {
+        label: lang === 'ar' ? 'مقبول · Ausreichend' : 'Ausreichend (Sufficient)',
+        colorClass: 'text-slate-600 dark:text-slate-300',
+      };
+    return {
+      label: lang === 'ar' ? 'راسب · Nicht ausreichend' : 'Nicht ausreichend (Fail)',
+      colorClass: 'text-red-700 dark:text-red-400',
+    };
+  }
+
+  // Letter GPA point scales (standard, minus, five, four_three)
+  const max = getMaxScale(scale);
+  if (value >= max * 0.875)
+    return {
+      label: lang === 'ar' ? 'امتياز مع مرتبة الشرف' : lang === 'fr' ? 'Tableau d’honneur' : 'Honors Standing',
+      colorClass: 'text-emerald-700 dark:text-emerald-400',
+    };
+  if (value >= max * 0.75)
+    return {
+      label: lang === 'ar' ? 'تقدير جيد جداً' : lang === 'fr' ? 'Très bien' : 'Very Good',
+      colorClass: 'text-emerald-700 dark:text-emerald-400',
+    };
+  if (value >= max * 0.5)
+    return {
+      label: lang === 'ar' ? 'وضع أكاديمي جيد' : lang === 'fr' ? 'Bon niveau' : 'Good Standing',
+      colorClass: 'text-slate-600 dark:text-slate-300',
+    };
+  return {
+    label: lang === 'ar' ? 'يحتاج رفع المعدل' : lang === 'fr' ? 'Avertissement' : 'Academic Warning',
+    colorClass: 'text-red-700 dark:text-red-400',
+  };
+}
+
+export interface LetterGradeOption {
+  letter: string;
+  points: number;
+  minPct: number;
+}
+
+export function getLetterGradeOptions(scale: GradingScale): LetterGradeOption[] {
+  if (scale === 'five') {
+    return [
+      { letter: 'A+', points: 5.0, minPct: 95 },
+      { letter: 'A', points: 4.75, minPct: 90 },
+      { letter: 'B+', points: 4.5, minPct: 85 },
+      { letter: 'B', points: 4.0, minPct: 80 },
+      { letter: 'C+', points: 3.5, minPct: 75 },
+      { letter: 'C', points: 3.0, minPct: 70 },
+      { letter: 'D+', points: 2.5, minPct: 65 },
+      { letter: 'D', points: 2.0, minPct: 60 },
+      { letter: 'F', points: 1.0, minPct: 0 },
+    ];
+  }
+  if (scale === 'minus') {
+    return [
+      { letter: 'A', points: 4.0, minPct: 93 },
+      { letter: 'A-', points: 3.67, minPct: 90 },
+      { letter: 'B+', points: 3.33, minPct: 87 },
+      { letter: 'B', points: 3.0, minPct: 83 },
+      { letter: 'B-', points: 2.67, minPct: 80 },
+      { letter: 'C+', points: 2.33, minPct: 77 },
+      { letter: 'C', points: 2.0, minPct: 73 },
+      { letter: 'C-', points: 1.67, minPct: 70 },
+      { letter: 'D+', points: 1.33, minPct: 65 },
+      { letter: 'D', points: 1.0, minPct: 60 },
+      { letter: 'F', points: 0.0, minPct: 0 },
+    ];
+  }
+  if (scale === 'four_three') {
+    return [
+      { letter: 'A+', points: 4.33, minPct: 95 },
+      { letter: 'A', points: 4.0, minPct: 90 },
+      { letter: 'A-', points: 3.7, minPct: 85 },
+      { letter: 'B+', points: 3.3, minPct: 80 },
+      { letter: 'B', points: 3.0, minPct: 77 },
+      { letter: 'B-', points: 2.7, minPct: 73 },
+      { letter: 'C+', points: 2.3, minPct: 70 },
+      { letter: 'C', points: 2.0, minPct: 67 },
+      { letter: 'C-', points: 1.7, minPct: 63 },
+      { letter: 'D+', points: 1.3, minPct: 61 },
+      { letter: 'D', points: 1.0, minPct: 60 },
+      { letter: 'F', points: 0.0, minPct: 0 },
+    ];
+  }
+  // Standard 4.0 Plus-Only (Qatar/Gulf)
+  return [
+    { letter: 'A', points: 4.0, minPct: 90 },
+    { letter: 'B+', points: 3.5, minPct: 85 },
+    { letter: 'B', points: 3.0, minPct: 80 },
+    { letter: 'C+', points: 2.5, minPct: 75 },
+    { letter: 'C', points: 2.0, minPct: 70 },
+    { letter: 'D+', points: 1.5, minPct: 65 },
+    { letter: 'D', points: 1.0, minPct: 60 },
+    { letter: 'F', points: 0.0, minPct: 0 },
+  ];
+}
+
+export function getFinalTargetRows(scale: GradingScale): { letter: string; minPct: number }[] {
+  if (!isNumericScale(scale)) {
+    return getLetterGradeOptions(scale)
+      .filter((o) => o.minPct > 0)
+      .map((o) => ({ letter: o.letter, minPct: o.minPct }));
+  }
+  switch (scale) {
+    case 'percentage':
+      return [
+        { letter: '90%', minPct: 90 },
+        { letter: '80%', minPct: 80 },
+        { letter: '70%', minPct: 70 },
+        { letter: '60%', minPct: 60 },
+      ];
+    case 'twenty':
+      return [
+        { letter: '18/20', minPct: 90 },
+        { letter: '16/20', minPct: 80 },
+        { letter: '14/20', minPct: 70 },
+        { letter: '12/20', minPct: 60 },
+        { letter: '10/20', minPct: 50 },
+      ];
+    case 'ten':
+      return [
+        { letter: '9.0', minPct: 90 },
+        { letter: '8.0', minPct: 80 },
+        { letter: '7.0', minPct: 70 },
+        { letter: '6.0', minPct: 60 },
+        { letter: '5.0', minPct: 50 },
+      ];
+    case 'uk':
+      return [
+        { letter: '1st', minPct: 70 },
+        { letter: '2:1', minPct: 60 },
+        { letter: '2:2', minPct: 50 },
+        { letter: '3rd', minPct: 40 },
+      ];
+    case 'german':
+      return [
+        { letter: '1.0', minPct: 100 },
+        { letter: '1.5', minPct: 91.7 },
+        { letter: '2.0', minPct: 83.3 },
+        { letter: '2.5', minPct: 75 },
+        { letter: '3.0', minPct: 66.7 },
+        { letter: '4.0', minPct: 50 },
+      ];
+    default:
+      return [];
+  }
+}
+
+export function getTargetPresets(
+  scale: GradingScale,
+  lang: Language
+): { label: string; value: number }[] {
+  switch (scale) {
+    case 'five':
+      return [
+        { label: lang === 'ar' ? 'مرتبة الشرف 4.75' : 'Honors 4.75', value: 4.75 },
+        { label: lang === 'ar' ? 'امتياز 4.50' : 'Excellent 4.50', value: 4.5 },
+        { label: lang === 'ar' ? 'جيد جداً 3.75' : 'Very Good 3.75', value: 3.75 },
+      ];
+    case 'four_three':
+      return [
+        { label: '4.00 (A)', value: 4.0 },
+        { label: '3.70 (A-)', value: 3.7 },
+        { label: '3.30 (B+)', value: 3.3 },
+      ];
+    case 'percentage':
+      return [
+        { label: lang === 'ar' ? 'ممتاز 90%' : '90% Excellent', value: 90 },
+        { label: lang === 'ar' ? 'جيد جداً 80%' : '80% Very Good', value: 80 },
+        { label: lang === 'ar' ? 'جيد 70%' : '70% Good', value: 70 },
+      ];
+    case 'twenty':
+      return [
+        { label: lang === 'ar' ? 'حسن جداً 16' : '16/20 TB', value: 16 },
+        { label: lang === 'ar' ? 'حسن 14' : '14/20 Bien', value: 14 },
+        { label: lang === 'ar' ? 'مستحسن 12' : '12/20 AB', value: 12 },
+      ];
+    case 'ten':
+      return [
+        { label: '9.0', value: 9.0 },
+        { label: '8.0', value: 8.0 },
+        { label: '7.0', value: 7.0 },
+      ];
+    case 'uk':
+      return [
+        { label: '1st (70%)', value: 70 },
+        { label: '2:1 (60%)', value: 60 },
+        { label: '2:2 (50%)', value: 50 },
+      ];
+    case 'german':
+      return [
+        { label: '1.3 (Sehr Gut)', value: 1.3 },
+        { label: '2.0 (Gut)', value: 2.0 },
+        { label: '2.5', value: 2.5 },
+      ];
+    case 'minus':
+    case 'standard':
+    default:
+      return [
+        { label: lang === 'ar' ? 'شرف 3.75' : '3.75 Honors', value: 3.75 },
+        { label: lang === 'ar' ? 'امتياز 3.50' : '3.50 Very Good', value: 3.5 },
+        { label: lang === 'ar' ? 'جيد جداً 3.00' : '3.00 Good', value: 3.0 },
+      ];
+  }
+}
+
+export function getGradeInfoFromNumericValue(value: number, scale: GradingScale): GradeInfo {
+  const b = getScaleBounds(scale);
+  const clamped = Math.min(b.max, Math.max(b.min, Number(value) || b.min));
+  const points = Number(clamped.toFixed(2));
+  const colorClass = getGpaColorClass(points, scale, true);
+
+  if (scale === 'uk') {
+    const letter =
+      points >= 70 ? '1st' : points >= 60 ? '2:1' : points >= 50 ? '2:2' : points >= 40 ? '3rd' : 'Fail';
+    return { letter, points, maxScale: 100, colorClass };
+  }
+  if (scale === 'percentage') {
+    return { letter: `${Number(points.toFixed(1))}%`, points, maxScale: 100, colorClass };
+  }
+  if (scale === 'twenty') {
+    return { letter: `${Number(points.toFixed(2))}`, points, maxScale: 20, colorClass };
+  }
+  if (scale === 'ten') {
+    return { letter: `${Number(points.toFixed(2))}`, points, maxScale: 10, colorClass };
+  }
+  if (scale === 'german') {
+    return { letter: points.toFixed(1), points, maxScale: 5.0, colorClass };
+  }
+  return getGradeInfo((points / Math.max(1, b.max)) * 100, scale);
+}
+
+export function numericValueToApproxPct(value: number, scale: GradingScale): number {
+  const b = getScaleBounds(scale);
+  const clamped = Math.min(b.max, Math.max(b.min, Number(value) || b.min));
+  if (scale === 'percentage' || scale === 'uk') return Number(clamped.toFixed(1));
+  if (scale === 'twenty') return Number(((clamped / 20) * 100).toFixed(1));
+  if (scale === 'ten') return Number(((clamped / 10) * 100).toFixed(1));
+  if (scale === 'german') {
+    if (clamped > 4.0) return 40;
+    const pct = 100 - ((clamped - 1.0) / 3.0) * 50;
+    return Number(Math.min(100, Math.max(50, pct)).toFixed(1));
+  }
+  return Number(((clamped / Math.max(1, b.max)) * 100).toFixed(1));
 }
 
 export function getGradeInfo(percentage: number, scale: GradingScale): GradeInfo {
-  const pct = Number(percentage) || 0;
+  const pct = Math.min(100, Math.max(0, Number(percentage) || 0));
 
-  if (scale === 'five') {
-    if (pct >= 95) return { letter: 'A+', points: 5.0, maxScale: 5.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
-    if (pct >= 90) return { letter: 'A', points: 4.75, maxScale: 5.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
-    if (pct >= 85) return { letter: 'B+', points: 4.5, maxScale: 5.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
-    if (pct >= 80) return { letter: 'B', points: 4.0, maxScale: 5.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
-    if (pct >= 75) return { letter: 'C+', points: 3.5, maxScale: 5.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-    if (pct >= 70) return { letter: 'C', points: 3.0, maxScale: 5.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-    if (pct >= 65) return { letter: 'D+', points: 2.5, maxScale: 5.0, colorClass: 'text-orange-700 dark:text-amber-400' };
-    if (pct >= 60) return { letter: 'D', points: 2.0, maxScale: 5.0, colorClass: 'text-orange-700 dark:text-amber-400' };
-    return { letter: 'F', points: 1.0, maxScale: 5.0, colorClass: 'text-red-700 dark:text-red-400' };
+  if (scale === 'percentage') {
+    return getGradeInfoFromNumericValue(pct, 'percentage');
+  }
+  if (scale === 'uk') {
+    return getGradeInfoFromNumericValue(pct, 'uk');
+  }
+  if (scale === 'twenty') {
+    return getGradeInfoFromNumericValue((pct / 100) * 20, 'twenty');
+  }
+  if (scale === 'ten') {
+    return getGradeInfoFromNumericValue((pct / 100) * 10, 'ten');
+  }
+  if (scale === 'german') {
+    const germanVal = pct < 50 ? 5.0 : Number((1 + 3 * ((100 - pct) / 50)).toFixed(2));
+    return getGradeInfoFromNumericValue(germanVal, 'german');
   }
 
-  if (scale === 'minus') {
-    if (pct >= 93) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
-    if (pct >= 90) return { letter: 'A-', points: 3.7, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
-    if (pct >= 87) return { letter: 'B+', points: 3.3, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
-    if (pct >= 83) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
-    if (pct >= 80) return { letter: 'B-', points: 2.7, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-sky-400' };
-    if (pct >= 77) return { letter: 'C+', points: 2.3, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-    if (pct >= 73) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-    if (pct >= 70) return { letter: 'C-', points: 1.7, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-    if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
-    return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-red-700 dark:text-red-400' };
-  }
+  const options = getLetterGradeOptions(scale);
+  const maxScale = getMaxScale(scale);
+  const match = options.find((o) => pct >= o.minPct) || options[options.length - 1];
+  const colorClass = getGpaColorClass(match.points, scale, true);
+  return {
+    letter: match.letter,
+    points: match.points,
+    maxScale,
+    colorClass,
+  };
+}
 
-  // Standard 4.00 Scale
-  if (pct >= 90) return { letter: 'A', points: 4.0, maxScale: 4.0, colorClass: 'text-emerald-700 dark:text-emerald-400' };
-  if (pct >= 85) return { letter: 'B+', points: 3.5, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-[#60A5FA]' };
-  if (pct >= 80) return { letter: 'B', points: 3.0, maxScale: 4.0, colorClass: 'text-[#1E40AF] dark:text-sky-400' };
-  if (pct >= 75) return { letter: 'C+', points: 2.5, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-  if (pct >= 70) return { letter: 'C', points: 2.0, maxScale: 4.0, colorClass: 'text-amber-700 dark:text-amber-400' };
-  if (pct >= 65) return { letter: 'D+', points: 1.5, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
-  if (pct >= 60) return { letter: 'D', points: 1.0, maxScale: 4.0, colorClass: 'text-orange-700 dark:text-amber-400' };
-  return { letter: 'F', points: 0.0, maxScale: 4.0, colorClass: 'text-red-700 dark:text-red-400' };
+export function isNonGpaLetter(letter: string | undefined | null): boolean {
+  const value = String(letter || '').trim().toUpperCase();
+  return [
+    'P',
+    'PASS',
+    'ناجح',
+    'NP',
+    'NO PASS',
+    'غير مجتاز',
+    'W',
+    'WITHDRAWN',
+    'منسحب',
+    'محول',
+    'محولة',
+    'TRANSFER',
+    'EXEMPT',
+    'معفى',
+    'معفاة',
+    '✓',
+  ].includes(value);
+}
+
+export function isNonEarningLetter(letter: string | undefined | null): boolean {
+  const value = String(letter || '').trim().toUpperCase();
+  return ['NP', 'NO PASS', 'غير مجتاز', 'W', 'WITHDRAWN', 'منسحب'].includes(value);
 }
 
 export function gradeLetterToPoints(letter: string | undefined | null, scale: GradingScale): number | null {
   const value = String(letter || '').trim().toUpperCase();
-  if (
-    !value ||
-    ['W', 'WITHDRAWN', 'محول', 'محولة', 'TRANSFER', 'EXEMPT', 'معفى', 'معفاة', '✓'].includes(value)
-  ) {
+  if (!value || isNonGpaLetter(value)) {
     return null;
   }
-  if (scale === 'five') {
-    const map5: Record<string, number> = {
-      'A+': 5.0,
-      A: 4.75,
-      'B+': 4.5,
-      B: 4.0,
-      'C+': 3.5,
-      C: 3.0,
-      'D+': 2.5,
-      D: 2.0,
-      F: 1.0,
-    };
-    return Object.prototype.hasOwnProperty.call(map5, value) ? map5[value] : null;
+
+  // Direct numeric grade string (e.g. "85", "85%", "16.5", "1.7")
+  const numericClean = value.replace(/%$/, '').trim();
+  if (/^\d+(\.\d+)?$/.test(numericClean)) {
+    const parsed = Number(numericClean);
+    const b = getScaleBounds(scale);
+    if (parsed >= b.min && parsed <= b.max) {
+      return parsed;
+    }
   }
-  const map4: Record<string, number> = {
-    'A+': 4.0,
-    A: 4.0,
-    'A-': 3.7,
-    'B+': 3.5,
-    B: 3.0,
-    'B-': 2.7,
-    'C+': 2.5,
-    C: 2.0,
-    'C-': 1.7,
-    'D+': 1.5,
-    D: 1.0,
-    F: 0.0,
-  };
-  return Object.prototype.hasOwnProperty.call(map4, value) ? map4[value] : null;
+
+  if (scale === 'uk') {
+    const ukMap: Record<string, number> = { '1ST': 75, '2:1': 65, '2:2': 55, '3RD': 45, FAIL: 30 };
+    return Object.prototype.hasOwnProperty.call(ukMap, value) ? ukMap[value] : null;
+  }
+
+  if (!isNumericScale(scale)) {
+    const opt = getLetterGradeOptions(scale).find((o) => o.letter.toUpperCase() === value);
+    if (opt) return opt.points;
+  }
+
+  return null;
 }
 
 export function calcCourseMetrics(course: ActiveCourse, scale: GradingScale): CourseMetrics {
@@ -127,21 +662,52 @@ export function calcCourseMetrics(course: ActiveCourse, scale: GradingScale): Co
   };
 }
 
+export function resolvePlanCoursePoints(course: PlanCourse, scale: GradingScale): number | null {
+  if (isNonGpaLetter(course.finalLetter)) return null;
+
+  const b = getScaleBounds(scale);
+
+  // If saved explicitly for this same scale, honor finalPoints verbatim
+  if (
+    typeof course.finalPoints === 'number' &&
+    !Number.isNaN(course.finalPoints) &&
+    (!course.gradeScale || course.gradeScale === scale) &&
+    course.finalPoints >= b.min &&
+    course.finalPoints <= b.max
+  ) {
+    return course.finalPoints;
+  }
+
+  // If scale changed and we have a raw 0-100 score, convert accurately to the active scale
+  if (typeof course.finalScore === 'number' && !Number.isNaN(course.finalScore)) {
+    return getGradeInfo(course.finalScore, scale).points;
+  }
+
+  // Fallback to letter mapping under active scale
+  return gradeLetterToPoints(course.finalLetter, scale);
+}
+
 export function calcOverallStats(state: AppState): OverallStats {
+  const scale = state.config.scale;
+  const bounds = getScaleBounds(scale);
   let completedCh = 0;
   let currentCh = 0;
   let completedPoints = 0;
   let gradedCompletedCh = 0;
-  const maxGpa = getMaxScale(state.config.scale);
 
   for (const c of state.plan) {
     const ch = Number(c.ch) || 0;
     if (c.status === 'completed') {
+      // NP and W never earn credits or count toward GPA
+      if (isNonEarningLetter(c.finalLetter)) {
+        continue;
+      }
+      // P (Pass) earns credits, but is completely excluded from GPA credit hours
       completedCh += ch;
-      const derivedPoints =
-        typeof c.finalPoints === 'number' && !Number.isNaN(c.finalPoints)
-          ? c.finalPoints
-          : gradeLetterToPoints(c.finalLetter, state.config.scale);
+      if (isNonGpaLetter(c.finalLetter)) {
+        continue;
+      }
+      const derivedPoints = resolvePlanCoursePoints(c, scale);
       if (typeof derivedPoints === 'number' && !Number.isNaN(derivedPoints)) {
         completedPoints += derivedPoints * ch;
         gradedCompletedCh += ch;
@@ -154,7 +720,11 @@ export function calcOverallStats(state: AppState): OverallStats {
   let semPoints = 0;
   let semCh = 0;
   for (const ac of state.activeCourses) {
-    const m = calcCourseMetrics(ac, state.config.scale);
+    // Non-GPA courses (P, NP, W) are excluded from semester & cumulative GPA calculation
+    if (ac.nonGpaStatus === 'P' || ac.nonGpaStatus === 'NP' || ac.nonGpaStatus === 'W') {
+      continue;
+    }
+    const m = calcCourseMetrics(ac, scale);
     const ch = Number(ac.ch) || 0;
     if (m.totalWeight > 0 && ch > 0) {
       semPoints += m.grade.points * ch;
@@ -163,10 +733,17 @@ export function calcOverallStats(state: AppState): OverallStats {
   }
 
   const semGpa = semCh > 0 ? semPoints / semCh : 0;
-  const prevCh = Number(state.prevCh) || 0;
-  const prevGpa = Math.min(maxGpa, Number(state.prevGpa) || 0);
-  const actualGpaCh = prevCh + gradedCompletedCh;
-  const actualQualityPoints = prevCh * prevGpa + completedPoints;
+  const prevCh = Math.max(0, Number(state.prevCh) || 0);
+  const rawPrevGpa = Number(state.prevGpa) || 0;
+  const hasValidPrevGpa =
+    prevCh > 0 && (scale === 'german' ? rawPrevGpa >= 1.0 && rawPrevGpa <= 5.0 : rawPrevGpa >= 0);
+  const clampedPrevGpa = hasValidPrevGpa
+    ? Math.min(bounds.max, Math.max(bounds.min, rawPrevGpa))
+    : 0;
+  const effectivePrevCh = hasValidPrevGpa ? prevCh : 0;
+
+  const actualGpaCh = effectivePrevCh + gradedCompletedCh;
+  const actualQualityPoints = effectivePrevCh * clampedPrevGpa + completedPoints;
   const actualCumGpa = actualGpaCh > 0 ? actualQualityPoints / actualGpaCh : 0;
 
   const totalGpaCh = actualGpaCh + semCh;
@@ -188,7 +765,7 @@ export function calcOverallStats(state: AppState): OverallStats {
     cumGpa,
     actualCumGpa,
     actualGpaCh,
-    maxGpa,
+    maxGpa: bounds.max,
   };
 }
 
@@ -218,7 +795,7 @@ export function syncArchiveWithPlan(
 ): CompletedArchiveItem[] {
   const nextArchive = [...archive];
   for (const p of plan) {
-    if (p.status === 'completed') {
+    if (p.status === 'completed' && !isNonEarningLetter(p.finalLetter)) {
       const exists = nextArchive.some((a) => normalizeCodeKey(a.code) === normalizeCodeKey(p.code));
       if (!exists) {
         nextArchive.push({
@@ -228,6 +805,7 @@ export function syncArchiveWithPlan(
           finalScore: typeof p.finalScore === 'number' ? p.finalScore : null,
           finalLetter: p.finalLetter || '✓',
           finalPoints: typeof p.finalPoints === 'number' ? p.finalPoints : null,
+          gradeScale: p.gradeScale,
           term: p.term || '',
           savedCourseData: null,
         });
@@ -235,7 +813,9 @@ export function syncArchiveWithPlan(
     }
   }
   const completedKeys = new Set(
-    plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
+    plan
+      .filter((p) => p.status === 'completed' && !isNonEarningLetter(p.finalLetter))
+      .map((p) => normalizeCodeKey(p.code))
   );
   return nextArchive.filter((a) => completedKeys.has(normalizeCodeKey(a.code)));
 }
@@ -279,7 +859,13 @@ export function buildSemesterSchedule(
     .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
 
   let remaining = plan
-    .filter((p) => p.status === 'remaining' || p.status === 'retake' || p.status === 'withdrawn')
+    .filter(
+      (p) =>
+        p.status === 'remaining' ||
+        p.status === 'retake' ||
+        p.status === 'withdrawn' ||
+        p.status === 'no_pass'
+    )
     .map((p) => ({ ...p }))
     .sort((a, b) => (b.unlocksCount || 0) - (a.unlocksCount || 0));
 

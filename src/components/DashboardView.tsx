@@ -19,7 +19,18 @@ import {
 } from 'lucide-react';
 import type { LocaleDict } from '../locales';
 import type { ActiveCourse, AppState, OverallStats } from '../types/academic';
-import { calcCourseMetrics, isCourseAvailable, normalizeCodeKey } from '../utils/academicEngine';
+import {
+  calcCourseMetrics,
+  formatGpaValue,
+  formatScaleDenominator,
+  getGpaColorClass,
+  getGpaProgressPct,
+  getScaleBounds,
+  getScaleClassification,
+  isCourseAvailable,
+  isReverseScale,
+  normalizeCodeKey,
+} from '../utils/academicEngine';
 import { FreeNumberInput } from './FreeNumberInput';
 import { PrecisionSlider } from './PrecisionSlider';
 
@@ -78,25 +89,20 @@ export function DashboardView({
   const isRtl = state.lang === 'ar';
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
-  // Dynamic color for Current Cumulative GPA: High (Green) | Mid (Slate) | Failing (Red)
+  const scale = state.config.scale;
+  const scaleBounds = getScaleBounds(scale);
   const hasActualGpa = stats.actualGpaCh > 0;
-  const actualGpaColor = !hasActualGpa
-    ? 'text-slate-400 dark:text-slate-500'
-    : stats.actualCumGpa >= stats.maxGpa * 0.75
-      ? 'text-emerald-700 dark:text-emerald-400'
-      : stats.actualCumGpa >= stats.maxGpa * 0.5
-        ? 'text-slate-600 dark:text-slate-300'
-        : 'text-red-700 dark:text-red-400';
-
-  const standing = !hasActualGpa
-    ? null
-    : stats.actualCumGpa >= stats.maxGpa * 0.875
-      ? { label: dict.standingHonors, color: 'text-emerald-700 dark:text-emerald-400' }
-      : stats.actualCumGpa >= stats.maxGpa * 0.75
-        ? { label: dict.standingVeryGood, color: 'text-emerald-700 dark:text-emerald-400' }
-        : stats.actualCumGpa >= stats.maxGpa * 0.5
-          ? { label: dict.standingGood, color: 'text-slate-600 dark:text-slate-300' }
-          : { label: dict.standingWarning, color: 'text-red-700 dark:text-red-400' };
+  const actualGpaColor = getGpaColorClass(stats.actualCumGpa, scale, hasActualGpa);
+  const standing = getScaleClassification(stats.actualCumGpa, scale, state.lang, hasActualGpa);
+  const gpaProgressPct = getGpaProgressPct(stats.actualCumGpa, scale, hasActualGpa);
+  const gpaBarTone =
+    !hasActualGpa
+      ? 'bg-slate-300 dark:bg-slate-700'
+      : actualGpaColor.includes('emerald')
+        ? 'bg-emerald-600 dark:bg-emerald-500'
+        : actualGpaColor.includes('red')
+          ? 'bg-red-600 dark:bg-red-500'
+          : 'bg-slate-500 dark:bg-slate-400';
 
   const completedKeys = new Set(
     state.plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
@@ -142,7 +148,7 @@ export function DashboardView({
   const readyCourses = state.plan
     .filter(
       (p) =>
-        (p.status === 'remaining' || p.status === 'retake') &&
+        (p.status === 'remaining' || p.status === 'retake' || p.status === 'no_pass') &&
         isCourseAvailable(p, completedKeys, stats.completedCh, internshipTarget)
     )
     .sort((a, b) => (b.unlocksCount || 0) - (a.unlocksCount || 0))
@@ -193,7 +199,7 @@ export function DashboardView({
               {dict.currentCumulativeGpa}
             </h3>
             {standing && (
-              <span className={`text-xs font-bold ${standing.color}`}>{standing.label}</span>
+              <span className={`text-xs font-bold ${standing.colorClass}`}>{standing.label}</span>
             )}
           </div>
 
@@ -204,12 +210,21 @@ export function DashboardView({
                 <span
                   className={`text-5xl sm:text-6xl font-extrabold tracking-tight font-mono tabular-nums leading-none ${actualGpaColor}`}
                 >
-                  {stats.actualCumGpa.toFixed(2)}
+                  {hasActualGpa ? formatGpaValue(stats.actualCumGpa, scale) : '—'}
                 </span>
                 <span className="text-sm font-semibold text-slate-400 font-mono">
-                  / {stats.maxGpa.toFixed(2)}
+                  {formatScaleDenominator(scale)}
                 </span>
               </div>
+
+              {/* Scale-aware visual progress bar (inverts automatically for German 1.0-5.0) */}
+              <div className="w-full max-w-[220px] h-1.5 rounded-xs bg-slate-200 dark:bg-slate-800 overflow-hidden mt-3.5">
+                <div
+                  className={`h-full rounded-xs transition-all duration-500 ${gpaBarTone}`}
+                  style={{ width: `${gpaProgressPct}%` }}
+                />
+              </div>
+
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5 tabular-nums">
                 {hasActualGpa
                   ? `${stats.actualGpaCh} ${dict.calculatedChSuffix}`
@@ -222,7 +237,7 @@ export function DashboardView({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
                   {state.prevCh > 0
-                    ? `${dict.prevCh}: ${state.prevCh} · ${dict.prevGpa}: ${Number(state.prevGpa || 0).toFixed(2)}`
+                    ? `${dict.prevCh}: ${state.prevCh} · ${dict.prevGpa}: ${formatGpaValue(Number(state.prevGpa || 0), scale)}`
                     : dict.prevGpaTitle}
                 </span>
                 <button
@@ -253,14 +268,15 @@ export function DashboardView({
                   </label>
                   <label className="block">
                     <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                      {dict.prevGpa} (0 - {stats.maxGpa.toFixed(1)})
+                      {dict.prevGpa} ({scaleBounds.min} – {scaleBounds.max}
+                      {scaleBounds.unitSuffix})
                     </span>
                     <FreeNumberInput
                       value={state.prevGpa}
-                      min={0}
-                      max={stats.maxGpa}
+                      min={scaleBounds.min}
+                      max={scaleBounds.max}
                       allowEmpty
-                      placeholder="0.00"
+                      placeholder={isReverseScale(scale) ? '2.00' : '0.00'}
                       onChange={onUpdatePrevGpa}
                       className="w-full px-3 py-1.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                     />
@@ -491,16 +507,33 @@ export function DashboardView({
                         </div>
                       </div>
 
-                      {/* Letter Grade + Points */}
-                      <div className="text-center min-w-[44px]">
-                        <div
-                          className={`text-lg font-extrabold font-mono leading-none ${metrics.grade.colorClass}`}
-                        >
-                          {metrics.grade.letter}
-                        </div>
-                        <div className="text-[10px] font-mono tabular-nums text-slate-400 mt-0.5">
-                          {metrics.grade.points.toFixed(2)}
-                        </div>
+                      {/* Letter Grade / Non-GPA Status + Points */}
+                      <div className="text-center min-w-[48px]">
+                        {course.nonGpaStatus ? (
+                          <>
+                            <div
+                              className={`text-lg font-extrabold font-mono leading-none ${
+                                course.nonGpaStatus === 'P'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-red-700 dark:text-red-400'
+                              }`}
+                            >
+                              {course.nonGpaStatus}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-400 mt-0.5">—</div>
+                          </>
+                        ) : (
+                          <>
+                            <div
+                              className={`text-lg font-extrabold font-mono leading-none ${metrics.grade.colorClass}`}
+                            >
+                              {metrics.grade.letter}
+                            </div>
+                            <div className="text-[10px] font-mono tabular-nums text-slate-400 mt-0.5">
+                              {formatGpaValue(metrics.grade.points, scale)}
+                            </div>
+                          </>
+                        )}
                       </div>
 
                       {/* Attendance % */}

@@ -1,9 +1,19 @@
 export type Language = 'ar' | 'en' | 'fr';
 export type ThemeMode = 'dark' | 'light';
-export type GradingScale = 'standard' | 'minus' | 'five';
+export type GradingScale =
+  | 'standard'
+  | 'minus'
+  | 'five'
+  | 'four_three'
+  | 'percentage'
+  | 'twenty'
+  | 'ten'
+  | 'uk'
+  | 'german';
+export type NonGpaStatus = 'P' | 'NP' | 'W';
 export type NavTab = 'dashboard' | 'simulator' | 'plan' | 'planner' | 'completed';
 export type CourseCategory = 'university' | 'college' | 'major' | 'elective';
-export type CourseStatus = 'remaining' | 'current' | 'completed' | 'withdrawn' | 'retake';
+export type CourseStatus = 'remaining' | 'current' | 'completed' | 'withdrawn' | 'no_pass' | 'retake';
 export type PlanFilter = 'all' | 'available' | 'current' | 'completed' | 'gateway';
 export type PlanViewMode = 'cards' | 'table';
 
@@ -23,6 +33,7 @@ export interface ActiveCourse {
   attendance: number;
   pendingExcuse: boolean;
   excuseNote: string;
+  nonGpaStatus?: NonGpaStatus | null;
   items: AssessmentItem[];
 }
 
@@ -39,6 +50,7 @@ export interface PlanCourse {
   finalScore?: number | null;
   finalLetter?: string;
   finalPoints?: number | null;
+  gradeScale?: GradingScale;
   completionSource?: string;
 }
 
@@ -49,6 +61,7 @@ export interface CompletedArchiveItem {
   finalScore: number | null;
   finalLetter: string;
   finalPoints: number | null;
+  gradeScale?: GradingScale;
   term: string;
   savedCourseData: ActiveCourse | null;
 }

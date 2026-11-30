@@ -70,7 +70,7 @@ export function DegreePlanView({
     all: state.plan.length,
     available: state.plan.filter(
       (c) =>
-        (c.status === 'remaining' || c.status === 'retake') &&
+        (c.status === 'remaining' || c.status === 'retake' || c.status === 'no_pass') &&
         isCourseAvailable(c, completedKeys, completedCh, internshipCh)
     ).length,
     current: state.plan.filter((c) => c.status === 'current').length,
@@ -82,7 +82,7 @@ export function DegreePlanView({
   const filtered = state.plan.filter((c) => {
     const avail = isCourseAvailable(c, completedKeys, completedCh, internshipCh);
     if (state.planFilter === 'available') {
-      if (!((c.status === 'remaining' || c.status === 'retake') && avail)) return false;
+      if (!((c.status === 'remaining' || c.status === 'retake' || c.status === 'no_pass') && avail)) return false;
     } else if (state.planFilter === 'current' && c.status !== 'current') {
       return false;
     } else if (state.planFilter === 'completed' && c.status !== 'completed') {
@@ -119,7 +119,7 @@ export function DegreePlanView({
       return 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50';
     if (c.status === 'current')
       return 'bg-blue-50 dark:bg-blue-950/40 text-[#1E40AF] dark:text-[#60A5FA] border-blue-200 dark:border-blue-900/50';
-    if (c.status === 'withdrawn')
+    if (c.status === 'withdrawn' || c.status === 'no_pass')
       return 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/50';
     if (c.status === 'retake')
       return 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-900/50';
@@ -379,6 +379,7 @@ export function DegreePlanView({
                           <option value="current">{dict.statusCurrent}</option>
                           <option value="completed">{dict.statusCompleted}</option>
                           <option value="retake">{dict.statusRetake}</option>
+                          <option value="no_pass">{dict.statusNoPass}</option>
                           <option value="withdrawn">{dict.statusWithdrawn}</option>
                         </select>
                       </td>
@@ -509,6 +510,7 @@ export function DegreePlanView({
                             <option value="current">{dict.statusCurrent}</option>
                             <option value="completed">{dict.statusCompleted}</option>
                             <option value="retake">{dict.statusRetake}</option>
+                            <option value="no_pass">{dict.statusNoPass}</option>
                             <option value="withdrawn">{dict.statusWithdrawn}</option>
                           </select>
 

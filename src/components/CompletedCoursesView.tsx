@@ -13,7 +13,16 @@ import {
 } from 'lucide-react';
 import type { LocaleDict } from '../locales';
 import type { AppState, CompletedArchiveItem, CourseCategory, PlanCourse } from '../types/academic';
-import { getGradeInfo, normalizeCodeKey } from '../utils/academicEngine';
+import {
+  formatGpaValue,
+  formatScaleDenominator,
+  getGpaColorClass,
+  getGradeInfo,
+  getScaleClassification,
+  isNonGpaLetter,
+  normalizeCodeKey,
+  resolvePlanCoursePoints,
+} from '../utils/academicEngine';
 
 interface CompletedCoursesViewProps {
   state: AppState;
@@ -78,17 +87,39 @@ export function CompletedCoursesView({
     });
   }, [items, search, selectedTerm]);
 
+  const scale = state.config.scale;
   const totalCompletedCh = items.reduce((s, x) => s + (Number(x.archive.ch) || 0), 0);
-  const scoredItems = items.filter((x) => typeof x.archive.finalScore === 'number');
-  const avgScore =
-    scoredItems.length > 0
-      ? Math.round(
-          (scoredItems.reduce((s, x) => s + (x.archive.finalScore || 0), 0) / scoredItems.length) *
-            10
-        ) / 10
-      : null;
 
-  const maxScale = state.config.scale === 'five' ? 5 : 4;
+  // Compute weighted average in the active scale across graded courses (excluding P)
+  const { gradedSum, gradedCh } = items.reduce(
+    (acc, { archive }) => {
+      if (isNonGpaLetter(archive.finalLetter)) return acc;
+      const pts = resolvePlanCoursePoints(
+        {
+          code: archive.code,
+          name: archive.name,
+          ch: archive.ch,
+          cat: 'major',
+          prereqs: [],
+          status: 'completed',
+          term: archive.term,
+          finalScore: archive.finalScore,
+          finalLetter: archive.finalLetter,
+          finalPoints: archive.finalPoints,
+          gradeScale: archive.gradeScale,
+        },
+        scale
+      );
+      const ch = Number(archive.ch) || 0;
+      if (typeof pts === 'number' && !Number.isNaN(pts) && ch > 0) {
+        acc.gradedSum += pts * ch;
+        acc.gradedCh += ch;
+      }
+      return acc;
+    },
+    { gradedSum: 0, gradedCh: 0 }
+  );
+  const avgInScale = gradedCh > 0 ? gradedSum / gradedCh : null;
 
   const selectedEntry = selectedCode
     ? items.find((x) => normalizeCodeKey(x.archive.code) === normalizeCodeKey(selectedCode)) || null
@@ -101,12 +132,37 @@ export function CompletedCoursesView({
     return dict.catMajor;
   };
 
-  const getGradeTone = (score: number | null, letter?: string) => {
-    if (typeof score === 'number') {
-      return getGradeInfo(score, state.config.scale).colorClass;
+  const resolveArchivePoints = (archive: CompletedArchiveItem): number | null => {
+    if (isNonGpaLetter(archive.finalLetter)) return null;
+    return resolvePlanCoursePoints(
+      {
+        code: archive.code,
+        name: archive.name,
+        ch: archive.ch,
+        cat: 'major',
+        prereqs: [],
+        status: 'completed',
+        term: archive.term,
+        finalScore: archive.finalScore,
+        finalLetter: archive.finalLetter,
+        finalPoints: archive.finalPoints,
+        gradeScale: archive.gradeScale,
+      },
+      scale
+    );
+  };
+
+  const getGradeTone = (archive: CompletedArchiveItem) => {
+    if (isNonGpaLetter(archive.finalLetter)) {
+      return 'text-emerald-700 dark:text-emerald-400';
     }
-    if (letter && /^A/i.test(letter)) return 'text-emerald-700 dark:text-emerald-400';
-    if (letter && /^B/i.test(letter)) return 'text-[#1E40AF] dark:text-[#60A5FA]';
+    const pts = resolveArchivePoints(archive);
+    if (typeof pts === 'number') {
+      return getGpaColorClass(pts, scale, true);
+    }
+    if (typeof archive.finalScore === 'number') {
+      return getGradeInfo(archive.finalScore, scale).colorClass;
+    }
     return 'text-emerald-700 dark:text-emerald-400';
   };
 
@@ -139,9 +195,22 @@ export function CompletedCoursesView({
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {dict.avgScoreLbl}
           </p>
-          <p className="mt-1.5 text-3xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-            {avgScore !== null ? `${avgScore}%` : '—'}
-          </p>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span
+              className={`text-3xl font-extrabold font-mono tabular-nums ${
+                avgInScale !== null
+                  ? getGpaColorClass(avgInScale, scale, true)
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            >
+              {avgInScale !== null ? formatGpaValue(avgInScale, scale) : '—'}
+            </span>
+            {avgInScale !== null && (
+              <span className="text-xs font-semibold text-slate-400 font-mono">
+                {formatScaleDenominator(scale)}
+              </span>
+            )}
+          </div>
         </div>
       </section>
 
@@ -222,7 +291,9 @@ export function CompletedCoursesView({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {filtered.map(({ archive, planCourse }) => {
             const term = (archive.term || planCourse?.term || '').trim();
-            const gradeTone = getGradeTone(archive.finalScore, archive.finalLetter);
+            const gradeTone = getGradeTone(archive);
+            const isPassOnly = isNonGpaLetter(archive.finalLetter);
+            const resolvedPts = resolveArchivePoints(archive);
 
             return (
               <button
@@ -246,11 +317,15 @@ export function CompletedCoursesView({
                       <div className={`text-2xl font-extrabold font-mono leading-none ${gradeTone}`}>
                         {archive.finalLetter || '✓'}
                       </div>
-                      {typeof archive.finalScore === 'number' && (
-                        <div className="text-[11px] font-bold font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-1">
-                          {archive.finalScore}%
-                        </div>
-                      )}
+                      <div className="text-[11px] font-bold font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-1">
+                        {isPassOnly
+                          ? dict.passedNoGrade
+                          : typeof resolvedPts === 'number'
+                            ? formatGpaValue(resolvedPts, scale)
+                            : typeof archive.finalScore === 'number'
+                              ? `${archive.finalScore}%`
+                              : '—'}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -302,46 +377,70 @@ export function CompletedCoursesView({
             {/* Body */}
             <div className="p-5 overflow-y-auto space-y-5">
               {/* Unified Grade KPI Strip */}
-              <div className="grid grid-cols-3 divide-x rtl:divide-x-reverse divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md bg-slate-50/60 dark:bg-slate-900/50 text-center">
-                <div className="p-3.5">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {dict.gradeLabel}
-                  </p>
-                  <p
-                    className={`mt-1 text-2xl font-extrabold font-mono ${getGradeTone(
-                      selectedEntry.archive.finalScore,
-                      selectedEntry.archive.finalLetter
-                    )}`}
-                  >
-                    {selectedEntry.archive.finalLetter || dict.passedNoGrade}
-                  </p>
-                </div>
+              {(() => {
+                const isPassOnly = isNonGpaLetter(selectedEntry.archive.finalLetter);
+                const resolvedPts = resolveArchivePoints(selectedEntry.archive);
+                const classif =
+                  !isPassOnly && typeof resolvedPts === 'number'
+                    ? getScaleClassification(resolvedPts, scale, state.lang, true)
+                    : null;
 
-                <div className="p-3.5">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {dict.projected}
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                    {typeof selectedEntry.archive.finalScore === 'number'
-                      ? `${selectedEntry.archive.finalScore}%`
-                      : '—'}
-                  </p>
-                </div>
+                return (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-3 divide-x rtl:divide-x-reverse divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md bg-slate-50/60 dark:bg-slate-900/50 text-center">
+                      <div className="p-3.5">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {dict.gradeLabel}
+                        </p>
+                        <p
+                          className={`mt-1 text-2xl font-extrabold font-mono ${getGradeTone(
+                            selectedEntry.archive
+                          )}`}
+                        >
+                          {selectedEntry.archive.finalLetter || dict.passedNoGrade}
+                        </p>
+                      </div>
 
-                <div className="p-3.5">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {dict.gpaPointsLbl}
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#1E40AF] dark:text-[#60A5FA]">
-                    {typeof selectedEntry.archive.finalPoints === 'number'
-                      ? selectedEntry.archive.finalPoints.toFixed(2)
-                      : typeof selectedEntry.archive.finalScore === 'number'
-                        ? getGradeInfo(selectedEntry.archive.finalScore, state.config.scale).points.toFixed(2)
-                        : '—'}
-                    <span className="text-[11px] text-slate-400 font-normal">/{maxScale}</span>
-                  </p>
-                </div>
-              </div>
+                      <div className="p-3.5">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {dict.projected}
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                          {typeof selectedEntry.archive.finalScore === 'number'
+                            ? `${selectedEntry.archive.finalScore}%`
+                            : '—'}
+                        </p>
+                      </div>
+
+                      <div className="p-3.5">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {dict.gpaPointsLbl}
+                        </p>
+                        <p className="mt-1 text-2xl font-extrabold font-mono tabular-nums text-[#1E40AF] dark:text-[#60A5FA]">
+                          {isPassOnly || resolvedPts === null
+                            ? '—'
+                            : formatGpaValue(resolvedPts, scale)}
+                          {!isPassOnly && resolvedPts !== null && (
+                            <span className="text-[11px] text-slate-400 font-normal ms-1">
+                              {formatScaleDenominator(scale)}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isPassOnly ? (
+                      <p className="text-[11px] text-center font-medium text-emerald-700 dark:text-emerald-400">
+                        {dict.passCreditOnlyHint}
+                      </p>
+                    ) : classif ? (
+                      <p className={`text-[11px] text-center font-bold ${classif.colorClass}`}>
+                        {classif.label}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
               {/* Metadata Details */}
               <div className="rounded-md bg-slate-50/60 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">

@@ -172,7 +172,7 @@ export const en: LocaleDict = {
   templatesTitle: 'Curriculum Plans & Starter Templates',
   templatesSub: 'Pick a starter template, begin with a blank plan, or upload your university file (PDF/CSV/TXT)',
   startBlankPlan: 'Start Blank Plan',
-  uploadCurriculumLbl: 'Upload University Curriculum (PDF / CSV / TXT)',
+  uploadCurriculumLbl: 'Upload University Curriculum (PDF / Images / CSV)',
   confirmActivateCurriculum: 'Confirm & Activate Plan',
   activeBadge: 'Active',
   activateBtn: 'Use Plan',
@@ -313,7 +313,17 @@ export const en: LocaleDict = {
   extractedSuccessPrefix: 'Extracted',
   extractedSuccessSuffix: 'successfully',
   extractNoCoursesError:
-    'The file was uploaded, but no courses could be detected automatically (it may be a scanned image or empty). Try a text-based PDF, CSV file, or add courses manually.',
+    'The file was uploaded, but no courses could be detected automatically. Make sure the pages clearly show course codes and names, or try uploading clear screenshots of the plan.',
   extractReadError:
     'Could not read this file. Make sure it is a clear PDF, image, or CSV/TXT file and try again.',
+  extractTooLargeError:
+    'This file is too large (max 18 MB). Try compressing the PDF or uploading images of the plan pages.',
+  extractRateLimitError:
+    'Too many extraction requests in a short time. Please wait a minute and try again.',
+  extractServiceUnavailableError:
+    'Smart PDF/image extraction is currently unavailable on this host. Open the main app link or upload a text-based PDF/CSV.',
+  extractNetworkError:
+    'Connection to the server was interrupted while analyzing the file. Check your internet connection and retry.',
+  extractUnsupportedTypeError:
+    'Unsupported file format. Supported formats: PDF, images (PNG / JPG / WebP / HEIC), or CSV / TXT.',
 };

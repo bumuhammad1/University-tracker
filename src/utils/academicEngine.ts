@@ -891,7 +891,13 @@ export function isCourseAvailable(
   if (course.status === 'completed' || course.status === 'current') return true;
   if (!course.prereqs || course.prereqs.length === 0) return true;
   return course.prereqs.every((req) => {
-    if (req === '75_CH') return completedCh >= (Number(internshipCh) || 75);
+    const chMatch = req.match(/^(\d+)_CH$/i);
+    if (chMatch) {
+      const threshold = Number(chMatch[1]);
+      const effectiveThreshold =
+        threshold === 75 && Number(internshipCh) > 0 ? Number(internshipCh) : threshold;
+      return completedCh >= effectiveThreshold;
+    }
     return completedKeys.has(normalizeCodeKey(req));
   });
 }

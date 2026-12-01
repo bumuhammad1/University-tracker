@@ -172,7 +172,7 @@ export const fr: LocaleDict = {
   templatesTitle: 'Bibliothèque de plans et modèles',
   templatesSub: 'Choisissez un modèle, démarrez de zéro ou importez votre programme (PDF/CSV/TXT)',
   startBlankPlan: 'Plan vierge personnalisé',
-  uploadCurriculumLbl: 'Importer un programme (PDF / CSV / TXT)',
+  uploadCurriculumLbl: 'Importer un programme (PDF / Images / CSV)',
   confirmActivateCurriculum: 'Confirmer et activer le plan',
   activeBadge: 'Actif',
   activateBtn: 'Utiliser',
@@ -313,7 +313,17 @@ export const fr: LocaleDict = {
   extractedSuccessPrefix: 'Extrait :',
   extractedSuccessSuffix: 'avec succès',
   extractNoCoursesError:
-    'Le fichier a été importé, mais aucun cours n’a pu être détecté automatiquement. Essayez un PDF textuel, un fichier CSV ou ajoutez vos cours manuellement.',
+    'Le fichier a été importé, mais aucun cours n’a pu être détecté automatiquement. Vérifiez que les codes et titres des cours sont lisibles ou importez des captures nettes.',
   extractReadError:
     'Impossible de lire ce fichier. Vérifiez qu’il s’agit d’un PDF, d’une image nette ou d’un fichier CSV/TXT puis réessayez.',
+  extractTooLargeError:
+    'Ce fichier est trop volumineux (max 18 Mo). Compressez le PDF ou importez des images des pages du programme.',
+  extractRateLimitError:
+    'Trop de requêtes d’analyse consécutives. Patientez une minute puis réessayez.',
+  extractServiceUnavailableError:
+    'L’extraction intelligente PDF/image n’est pas disponible sur cet hébergement. Ouvrez le lien principal ou importez un PDF textuel/CSV.',
+  extractNetworkError:
+    'La connexion au serveur a été interrompue pendant l’analyse. Vérifiez votre connexion Internet et réessayez.',
+  extractUnsupportedTypeError:
+    'Format de fichier non pris en charge. Formats acceptés : PDF, images (PNG / JPG / WebP / HEIC) ou CSV / TXT.',
 };

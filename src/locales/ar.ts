@@ -170,7 +170,7 @@ export const ar = {
   templatesTitle: 'مكتبة الخطط والقوالب الجاهزة',
   templatesSub: 'استخدم قالباً جاهزاً، أو ابدأ بخطة فارغة، أو ارفع ملف توصيف جامعتك (PDF / CSV / TXT)',
   startBlankPlan: 'البدء بخطة فارغة',
-  uploadCurriculumLbl: 'رفع ملف خطة جامعتك (PDF / CSV / TXT)',
+  uploadCurriculumLbl: 'رفع ملف أو صور خطة جامعتك (PDF / صور / CSV)',
   confirmActivateCurriculum: 'اعتماد الخطة وتفعيلها الآن',
   activeBadge: 'مفعلة',
   activateBtn: 'استخدام',
@@ -311,9 +311,19 @@ export const ar = {
   extractedSuccessPrefix: 'تم استخراج',
   extractedSuccessSuffix: 'بنجاح',
   extractNoCoursesError:
-    'تم رفع الملف ولكن لم يتم التعرف على مقررات تلقائياً (قد يكون الملف صورة ممسوحة ضوئياً أو فارغاً). يمكنك تجربة ملف PDF نصي أو CSV أو إدخال المواد يدوياً.',
+    'تم رفع الملف ولكن لم يتم التعرف على مقررات تلقائياً. تأكد أن الصفحات واضحة وتحتوي على رموز وأسماء المقررات أو جرب رفع صور الصفحات مباشرة.',
   extractReadError:
     'تعذر قراءة هذا الملف. تأكد أنه بصيغة PDF أو صورة واضحة أو CSV/TXT وحاول مجدداً.',
+  extractTooLargeError:
+    'حجم الملف كبير جداً (الحد الأقصى 18 ميجابايت). جرّب ضغط ملف PDF أو رفع صور صفحات الخطة مباشرة.',
+  extractRateLimitError:
+    'تم إرسال عدة طلبات متتالية. انتظر دقيقة واحدة ثم حاول رفع الملف مجدداً.',
+  extractServiceUnavailableError:
+    'خدمة القراءة الذكية للصور وملفات PDF المصوّرة غير متاحة حالياً في هذا الرابط. افتح التطبيق من الرابط الرئيسي أو جرّب ملف PDF نصي أو CSV.',
+  extractNetworkError:
+    'انقطع الاتصال بالخادم أثناء تحليل الملف. تحقق من الإنترنت وأعد المحاولة.',
+  extractUnsupportedTypeError:
+    'صيغة الملف غير مدعومة. الصيغ المدعومة: PDF أو صور (PNG / JPG / WebP / HEIC) أو CSV / TXT.',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

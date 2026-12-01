@@ -1566,17 +1566,21 @@ export function CurriculumModal({
     setPlanSummary(null);
   };
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+  const handleFiles = async (fileList: FileList | null) => {
+    const selected = fileList ? Array.from(fileList).slice(0, 8) : [];
+    if (selected.length === 0) return;
+
     setParsing(true);
     setExtractError('');
-    setSourceFile(file.name);
+    setSourceFile(
+      selected.length === 1 ? selected[0].name : `${selected[0].name} (+${selected.length - 1})`
+    );
     setParsedCourses([]);
     setPlanSummary(null);
     setUsedAi(false);
 
     try {
-      const result = await extractCurriculumSmart(file);
+      const result = await extractCurriculumSmart(selected.length === 1 ? selected[0] : selected);
       if (result.university) setUniversity(result.university);
       if (result.college) setCollege(result.college);
       if (result.major) setMajor(result.major);
@@ -1585,7 +1589,26 @@ export function CurriculumModal({
       setParsedCourses(result.courses);
 
       if (result.courses.length === 0) {
-        setExtractError(dict.extractNoCoursesError);
+        switch (result.errorCode) {
+          case 'FILE_TOO_LARGE':
+            setExtractError(dict.extractTooLargeError);
+            break;
+          case 'RATE_LIMITED':
+            setExtractError(dict.extractRateLimitError);
+            break;
+          case 'AI_UNAVAILABLE':
+            setExtractError(dict.extractServiceUnavailableError);
+            break;
+          case 'NETWORK_ERROR':
+            setExtractError(dict.extractNetworkError);
+            break;
+          case 'UNSUPPORTED_FILE_TYPE':
+            setExtractError(dict.extractUnsupportedTypeError);
+            break;
+          default:
+            setExtractError(dict.extractNoCoursesError);
+            break;
+        }
       }
     } catch {
       setExtractError(dict.extractReadError);
@@ -1634,10 +1657,11 @@ export function CurriculumModal({
             <span>{parsing ? dict.analyzingFile : dict.uploadFileFormats}</span>
             <input
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt"
+              multiple
+              accept="application/pdf,image/*,.pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.csv,.txt"
               className="hidden"
               onChange={(e) => {
-                void handleFile(e.target.files?.[0]);
+                void handleFiles(e.target.files);
                 e.target.value = '';
               }}
             />

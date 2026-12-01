@@ -36,6 +36,15 @@ export interface ExtractedPlanSummary {
   structural_notes: string[];
 }
 
+export type ExtractionErrorCode =
+  | 'FILE_TOO_LARGE'
+  | 'RATE_LIMITED'
+  | 'AI_UNAVAILABLE'
+  | 'UNSUPPORTED_FILE_TYPE'
+  | 'EMPTY_EXTRACTION'
+  | 'EXTRACTION_FAILED'
+  | 'NETWORK_ERROR';
+
 export interface ExtractedCurriculumResult {
   usedAi: boolean;
   university: string;
@@ -45,6 +54,7 @@ export interface ExtractedCurriculumResult {
   totalCredits: number | null;
   courses: PlanCourse[];
   summary: ExtractedPlanSummary | null;
+  errorCode?: ExtractionErrorCode;
 }
 
 const ARABIC_DIGITS: Record<string, string> = {
@@ -69,6 +79,17 @@ const ARABIC_DIGITS: Record<string, string> = {
   '۸': '8',
   '۹': '9',
 };
+
+const MIME_ALIASES: Record<string, string> = {
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+  'image/x-png': 'image/png',
+  'application/x-pdf': 'application/pdf',
+};
+
+const MAX_UPLOAD_BINARY_BYTES = 18 * 1024 * 1024; // 18 MB binary -> ~24 MB base64
+const IMAGE_RECOMPRESS_THRESHOLD_BYTES = 1.4 * 1024 * 1024;
+const IMAGE_MAX_DIMENSION_PX = 2200;
 
 function toWesternDigits(input: string): string {
   return input.replace(/[٠-٩۰-۹]/g, (d) => ARABIC_DIGITS[d] || d);
@@ -126,10 +147,22 @@ function parsePrerequisiteField(raw: unknown): string[] {
       matches.push(formatted);
     }
   }
+
+  // Also capture credit-hour thresholds like "اجتياز الطالب (90 ساعة)" or "75 CH" or "90 credits"
+  const creditRe = /(\d{2,3})\s*(?:ساعة|ساعات|ساعه|ch\b|cr\b|credit|credits|crédits)/gi;
+  let cm: RegExpExecArray | null;
+  while ((cm = creditRe.exec(clean)) !== null) {
+    const chVal = Number(cm[1]);
+    if (Number.isFinite(chVal) && chVal >= 15 && chVal <= 200) {
+      const token = `${chVal}_CH`;
+      if (!matches.includes(token)) matches.push(token);
+    }
+  }
+
   return matches;
 }
 
-function fileToBase64(file: File): Promise<string> {
+function fileToBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('READ_FAILED'));
@@ -143,13 +176,95 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 function inferMimeType(file: File): string {
-  if (file.type) return file.type;
+  const rawType = (file.type || '').trim().toLowerCase().split(';')[0].trim();
+  if (rawType && rawType !== 'application/octet-stream' && rawType !== 'binary/octet-stream') {
+    return MIME_ALIASES[rawType] || rawType;
+  }
+
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.pdf')) return 'application/pdf';
   if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.jfif')) {
+    return 'image/jpeg';
+  }
   if (lower.endsWith('.webp')) return 'image/webp';
-  return '';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.heic')) return 'image/heic';
+  if (lower.endsWith('.heif')) return 'image/heif';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.avif')) return 'image/avif';
+  if (lower.endsWith('.csv')) return 'text/csv';
+  if (lower.endsWith('.txt')) return 'text/plain';
+  return rawType;
+}
+
+function isServerDirectImageMime(mime: string): boolean {
+  return (
+    mime === 'image/jpeg' ||
+    mime === 'image/png' ||
+    mime === 'image/webp' ||
+    mime === 'image/gif' ||
+    mime === 'image/heic' ||
+    mime === 'image/heif'
+  );
+}
+
+/**
+ * Normalizes and downscales large or exotic browser-decodable images (e.g. 10MB phone photos,
+ * BMP/AVIF/transparent PNGs) to crisp <=2200px JPEG so mobile uploads stay fast and under limits.
+ */
+async function prepareImageForUpload(
+  file: File,
+  mimeType: string
+): Promise<{ mimeType: string; base64Data: string }> {
+  const needsCanvasConversion =
+    file.size > IMAGE_RECOMPRESS_THRESHOLD_BYTES ||
+    !isServerDirectImageMime(mimeType) ||
+    mimeType === 'image/gif';
+
+  if (needsCanvasConversion && typeof document !== 'undefined') {
+    try {
+      const imgUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('IMG_DECODE_FAILED'));
+          el.src = imgUrl;
+        });
+
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (srcW > 0 && srcH > 0) {
+          const scale = Math.min(1, IMAGE_MAX_DIMENSION_PX / Math.max(srcW, srcH));
+          const targetW = Math.max(1, Math.round(srcW * scale));
+          const targetH = Math.max(1, Math.round(srcH * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+            const comma = dataUrl.indexOf(',');
+            const base64Data = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+            if (base64Data.length > 64) {
+              return { mimeType: 'image/jpeg', base64Data };
+            }
+          }
+        }
+      } finally {
+        URL.revokeObjectURL(imgUrl);
+      }
+    } catch {
+      // Fallback to raw bytes (e.g., HEIC on desktop browsers where canvas can't decode but Gemini can)
+    }
+  }
+
+  const base64Data = await fileToBase64(file);
+  return { mimeType, base64Data };
 }
 
 function mapAiPayloadToResult(payload: Record<string, unknown>): ExtractedCurriculumResult {
@@ -237,40 +352,106 @@ function mapAiPayloadToResult(payload: Record<string, unknown>): ExtractedCurric
   };
 }
 
-export async function extractCurriculumSmart(file: File): Promise<ExtractedCurriculumResult> {
-  const mimeType = inferMimeType(file);
-  const isMultimodal =
-    mimeType === 'application/pdf' ||
-    mimeType === 'image/png' ||
-    mimeType === 'image/jpeg' ||
-    mimeType === 'image/webp';
+function normalizeServerErrorCode(raw: unknown, httpStatus?: number): ExtractionErrorCode {
+  if (
+    raw === 'FILE_TOO_LARGE' ||
+    raw === 'RATE_LIMITED' ||
+    raw === 'AI_UNAVAILABLE' ||
+    raw === 'UNSUPPORTED_FILE_TYPE' ||
+    raw === 'EMPTY_EXTRACTION' ||
+    raw === 'EXTRACTION_FAILED' ||
+    raw === 'NETWORK_ERROR'
+  ) {
+    return raw;
+  }
+  if (httpStatus === 413) return 'FILE_TOO_LARGE';
+  if (httpStatus === 429) return 'RATE_LIMITED';
+  if (httpStatus === 503) return 'AI_UNAVAILABLE';
+  if (httpStatus === 400) return 'UNSUPPORTED_FILE_TYPE';
+  if (httpStatus === 422) return 'EMPTY_EXTRACTION';
+  return 'EXTRACTION_FAILED';
+}
 
-  // 1. Try server-side Multimodal Gemini extractor first (preserves visual Arabic tables 100%)
-  if (isMultimodal) {
-    try {
-      const base64Data = await fileToBase64(file);
-      const res = await fetch('./api/extract-curriculum', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mimeType, base64Data }),
-      });
+async function parseApiExtractionResponse(
+  res: Response
+): Promise<{ ok: boolean; data?: Record<string, unknown>; errorCode?: ExtractionErrorCode }> {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
 
-      if (res.ok) {
-        const json = (await res.json()) as { ok?: boolean; data?: Record<string, unknown> };
-        if (json?.ok && json.data) {
-          const mapped = mapAiPayloadToResult(json.data);
-          if (mapped.courses.length > 0) {
-            return mapped;
-          }
+  // NDJSON keep-alive stream (prevents reverse-proxy idle timeouts on large multi-page PDFs)
+  if (res.ok && contentType.includes('application/x-ndjson')) {
+    const rawBody = await res.text();
+    const lines = rawBody
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    for (let i = lines.length - 1; i >= 0; i--) {
+      try {
+        const evt = JSON.parse(lines[i]) as {
+          type?: string;
+          ok?: boolean;
+          data?: Record<string, unknown>;
+          error?: string;
+          status?: number;
+        };
+        if (evt.type === 'result' && evt.ok && evt.data) {
+          return { ok: true, data: evt.data };
         }
+        if (evt.type === 'error') {
+          return { ok: false, errorCode: normalizeServerErrorCode(evt.error, evt.status) };
+        }
+      } catch {
+        // Ignore malformed/partial heartbeat line
       }
+    }
+    return { ok: false, errorCode: 'EXTRACTION_FAILED' };
+  }
+
+  if (res.ok) {
+    try {
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: Record<string, unknown>;
+        error?: string;
+      };
+      if (json?.ok && json.data) {
+        return { ok: true, data: json.data };
+      }
+      return { ok: false, errorCode: normalizeServerErrorCode(json?.error, res.status) };
     } catch {
-      // Static hosting (e.g. GitHub Pages) has no /api route; fall back cleanly below
+      return { ok: false, errorCode: 'EXTRACTION_FAILED' };
     }
   }
 
-  // 2. Client-side fallback for PDF / CSV / TXT (works fully offline & on GitHub Pages)
-  if (mimeType.startsWith('image/')) {
+  let serverErr: unknown;
+  try {
+    const errJson = (await res.json()) as { error?: unknown };
+    serverErr = errJson?.error;
+  } catch {
+    serverErr = undefined;
+  }
+  return { ok: false, errorCode: normalizeServerErrorCode(serverErr, res.status) };
+}
+
+function getApiEndpoints(): string[] {
+  const endpoints: string[] = [];
+  try {
+    const rel = new URL('./api/extract-curriculum', document.baseURI).toString();
+    endpoints.push(rel);
+  } catch {
+    endpoints.push('./api/extract-curriculum');
+  }
+  if (!endpoints.some((u) => u.endsWith('/api/extract-curriculum') && new URL(u, window.location.origin).pathname === '/api/extract-curriculum')) {
+    endpoints.push('/api/extract-curriculum');
+  }
+  return endpoints;
+}
+
+export async function extractCurriculumSmart(
+  input: File | File[]
+): Promise<ExtractedCurriculumResult> {
+  const files = (Array.isArray(input) ? input : [input]).filter(Boolean).slice(0, 8);
+  if (files.length === 0) {
     return {
       usedAi: false,
       university: '',
@@ -280,19 +461,138 @@ export async function extractCurriculumSmart(file: File): Promise<ExtractedCurri
       totalCredits: null,
       courses: [],
       summary: null,
+      errorCode: 'EMPTY_EXTRACTION',
     };
   }
 
-  const text = await extractCurriculumFileText(file);
-  const courses = parseCurriculumText(text);
+  const typedFiles = files.map((file) => ({
+    file,
+    mimeType: inferMimeType(file),
+  }));
+
+  const isMultimodal = typedFiles.every(
+    ({ mimeType }) => mimeType === 'application/pdf' || mimeType.startsWith('image/')
+  );
+
+  let serverErrorCode: ExtractionErrorCode | undefined;
+
+  // 1. Try server-side Multimodal Gemini extractor first (preserves visual Arabic tables & scanned PDFs 100%)
+  if (isMultimodal) {
+    const payloadItems: Array<{ mimeType: string; base64Data: string }> = [];
+    let totalEstimatedBytes = 0;
+
+    for (const { file, mimeType } of typedFiles) {
+      if (mimeType.startsWith('image/')) {
+        const prepared = await prepareImageForUpload(file, mimeType);
+        totalEstimatedBytes += Math.ceil((prepared.base64Data.length * 3) / 4);
+        payloadItems.push(prepared);
+      } else {
+        if (file.size > MAX_UPLOAD_BINARY_BYTES) {
+          serverErrorCode = 'FILE_TOO_LARGE';
+          break;
+        }
+        const base64Data = await fileToBase64(file);
+        totalEstimatedBytes += file.size;
+        payloadItems.push({ mimeType, base64Data });
+      }
+    }
+
+    if (!serverErrorCode && totalEstimatedBytes > MAX_UPLOAD_BINARY_BYTES) {
+      serverErrorCode = 'FILE_TOO_LARGE';
+    }
+
+    if (!serverErrorCode && payloadItems.length > 0) {
+      const requestBody =
+        payloadItems.length === 1
+          ? JSON.stringify({
+              mimeType: payloadItems[0].mimeType,
+              base64Data: payloadItems[0].base64Data,
+            })
+          : JSON.stringify({ files: payloadItems });
+
+      for (const endpoint of getApiEndpoints()) {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/x-ndjson, application/json',
+            },
+            body: requestBody,
+          });
+
+          if (res.status === 404 || res.status === 405) {
+            serverErrorCode = 'AI_UNAVAILABLE';
+            continue;
+          }
+
+          const parsedRes = await parseApiExtractionResponse(res);
+          if (parsedRes.ok && parsedRes.data) {
+            const mapped = mapAiPayloadToResult(parsedRes.data);
+            if (mapped.courses.length > 0) {
+              return mapped;
+            }
+            serverErrorCode = 'EMPTY_EXTRACTION';
+          } else {
+            serverErrorCode = parsedRes.errorCode || 'EXTRACTION_FAILED';
+          }
+          break;
+        } catch {
+          serverErrorCode = 'NETWORK_ERROR';
+        }
+      }
+    }
+  }
+
+  // 2. Client-side fallback for text-based PDF / CSV / TXT (works offline & on static hosting)
+  const hasOnlyImages = typedFiles.every(({ mimeType }) => mimeType.startsWith('image/'));
+  if (hasOnlyImages) {
+    return {
+      usedAi: false,
+      university: '',
+      college: '',
+      major: '',
+      degreeLevel: 'bachelor',
+      totalCredits: null,
+      courses: [],
+      summary: null,
+      errorCode: serverErrorCode || 'EMPTY_EXTRACTION',
+    };
+  }
+
+  try {
+    const mergedTextParts: string[] = [];
+    for (const { file, mimeType } of typedFiles) {
+      if (mimeType.startsWith('image/')) continue;
+      const text = await extractCurriculumFileText(file);
+      if (text.trim()) mergedTextParts.push(text);
+    }
+    const courses = parseCurriculumText(mergedTextParts.join('\n'));
+    if (courses.length > 0) {
+      return {
+        usedAi: false,
+        university: '',
+        college: '',
+        major: '',
+        degreeLevel: courses.reduce((s, c) => s + c.ch, 0) <= 60 ? 'master' : 'bachelor',
+        totalCredits: courses.reduce((s, c) => s + c.ch, 0),
+        courses,
+        summary: null,
+      };
+    }
+  } catch {
+    // Fall through with serverErrorCode if available
+  }
+
   return {
     usedAi: false,
     university: '',
     college: '',
     major: '',
-    degreeLevel: courses.length > 0 && courses.reduce((s, c) => s + c.ch, 0) <= 60 ? 'master' : 'bachelor',
-    totalCredits: courses.length > 0 ? courses.reduce((s, c) => s + c.ch, 0) : null,
-    courses,
+    degreeLevel: 'bachelor',
+    totalCredits: null,
+    courses: [],
     summary: null,
+    errorCode: serverErrorCode || 'EMPTY_EXTRACTION',
   };
 }

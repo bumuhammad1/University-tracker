@@ -272,13 +272,12 @@ export default function App() {
     }
   }, [state.lang, state.theme]);
 
-  // Follow device/OS auto-rotate setting natively (clear any previous lock or legacy key)
+  // Clean up legacy layout key without touching screen.orientation so OS auto-rotate lock is strictly respected
   useEffect(() => {
     try {
       localStorage.removeItem('ut_layout_mode');
-      window.screen?.orientation?.unlock?.();
     } catch {
-      // Orientation unlock is optional and silently ignored where unsupported
+      // Ignore storage access errors
     }
   }, []);
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'university-tracker-v3';
+const CACHE_NAME = 'university-tracker-v4';
 
 const CORE_ASSETS = [
   './',
@@ -73,6 +73,22 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Manifest: network-first so PWA metadata (like orientation behavior) updates promptly
+  if (url.origin === self.location.origin && url.pathname.endsWith('/manifest.json')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

@@ -751,7 +751,7 @@ export function resolvePlanCoursePoints(course: PlanCourse, scale: GradingScale)
 export function calcOverallStats(state: AppState): OverallStats {
   const scale = state.config.scale;
   const bounds = getScaleBounds(scale);
-  let completedCh = 0;
+  let planCompletedCh = 0;
   let currentCh = 0;
   let completedPoints = 0;
   let gradedCompletedCh = 0;
@@ -764,7 +764,7 @@ export function calcOverallStats(state: AppState): OverallStats {
         continue;
       }
       // P (Pass) earns credits, but is completely excluded from GPA credit hours
-      completedCh += ch;
+      planCompletedCh += ch;
       if (isNonGpaLetter(c.finalLetter)) {
         continue;
       }
@@ -797,7 +797,7 @@ export function calcOverallStats(state: AppState): OverallStats {
   const prevCh = Math.max(0, Number(state.prevCh) || 0);
   const rawPrevGpa = Number(state.prevGpa) || 0;
   const hasValidPrevGpa =
-    prevCh > 0 && (scale === 'german' ? rawPrevGpa >= 1.0 && rawPrevGpa <= 5.0 : rawPrevGpa >= 0);
+    prevCh > 0 && (scale === 'german' ? rawPrevGpa >= 1.0 && rawPrevGpa <= 5.0 : rawPrevGpa > 0);
   const clampedPrevGpa = hasValidPrevGpa
     ? Math.min(bounds.max, Math.max(bounds.min, rawPrevGpa))
     : 0;
@@ -811,6 +811,7 @@ export function calcOverallStats(state: AppState): OverallStats {
   const totalQualityPoints = actualQualityPoints + semPoints;
   const cumGpa = totalGpaCh > 0 ? totalQualityPoints / totalGpaCh : 0;
 
+  const completedCh = planCompletedCh + prevCh;
   const totalTarget = Number(state.config.totalCh) || 120;
   const remainingCh = Math.max(0, totalTarget - completedCh);
   const pct = totalTarget > 0 ? Math.min(100, Math.round((completedCh / totalTarget) * 100)) : 0;
@@ -908,16 +909,18 @@ export function buildSemesterSchedule(
   regCap: number,
   sumCap: number,
   internshipCh: number,
-  lang: Language
+  lang: Language,
+  prevCh = 0
 ): PlannedSemester[] {
+  const isCompletedOrCurrent = (p: PlanCourse) =>
+    (p.status === 'completed' && !isNonEarningLetter(p.finalLetter)) || p.status === 'current';
+
   const simCompleted = new Set(
-    plan
-      .filter((p) => p.status === 'completed' || p.status === 'current')
-      .map((p) => normalizeCodeKey(p.code))
+    plan.filter(isCompletedOrCurrent).map((p) => normalizeCodeKey(p.code))
   );
-  let simCompletedCh = plan
-    .filter((p) => p.status === 'completed' || p.status === 'current')
-    .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
+  let simCompletedCh =
+    Math.max(0, Number(prevCh) || 0) +
+    plan.filter(isCompletedOrCurrent).reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
 
   let remaining = plan
     .filter(

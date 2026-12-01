@@ -306,4 +306,14 @@ export const en: LocaleDict = {
   weightShortLbl: 'Weight',
   maxAchievableGpaLbl: 'Max achievable at graduation',
   totalEnrolledSummaryLbl: 'Semester Total',
+  analyzingFile: 'Analyzing...',
+  uploadFileFormats: 'PDF / Image / CSV / TXT',
+  readingFilePrefix: 'Reading file:',
+  uploadedFilePrefix: 'Uploaded file:',
+  extractedSuccessPrefix: 'Extracted',
+  extractedSuccessSuffix: 'successfully',
+  extractNoCoursesError:
+    'The file was uploaded, but no courses could be detected automatically (it may be a scanned image or empty). Try a text-based PDF, CSV file, or add courses manually.',
+  extractReadError:
+    'Could not read this file. Make sure it is a clear PDF, image, or CSV/TXT file and try again.',
 };

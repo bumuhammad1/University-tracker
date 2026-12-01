@@ -448,7 +448,7 @@ export default function App() {
       return {
         ...prev,
         activeCourses: nextActive,
-        selectedSimCode: course.code,
+        selectedSimCode: prev.activeTab === 'simulator' ? course.code : '',
         plan: nextPlan,
       };
     });
@@ -771,7 +771,7 @@ export default function App() {
         ...prev.activeCourses.filter((c) => normalizeCodeKey(c.code) !== normalizeCodeKey(code)),
         restored,
       ],
-      selectedSimCode: restored.code,
+      selectedSimCode: '',
       completedArchive: prev.completedArchive.filter(
         (a) => normalizeCodeKey(a.code) !== normalizeCodeKey(code)
       ),
@@ -957,8 +957,10 @@ export default function App() {
       const cloned = recalculateGatewayUnlocks(
         profile.courses.map((c) => ({ ...c, status: 'remaining' as CourseStatus, term: '' }))
       );
-      const totalCh = cloned.reduce((s, c) => s + (Number(c.ch) || 3), 0) || prev.config.totalCh;
-      const isShortDegree = totalCh < 75;
+      const sumCh = cloned.reduce((s, c) => s + (Number(c.ch) || 3), 0);
+      const isStarterSample = Boolean(profile.isTemplate) && sumCh < 75;
+      const totalCh = isStarterSample ? 120 : sumCh || prev.config.totalCh;
+      const isShortDegree = !isStarterSample && totalCh < 75;
       return {
         ...prev,
         activeCurriculumId: profile.id,
@@ -967,10 +969,22 @@ export default function App() {
           universityName: nextUniName,
           collegeName: profile.college || prev.config.collegeName,
           majorName: profile.major,
-          degreeLevel: isShortDegree ? 'master' : prev.config.degreeLevel,
+          degreeLevel: isStarterSample
+            ? 'bachelor'
+            : isShortDegree
+              ? 'master'
+              : prev.config.degreeLevel,
           totalCh,
-          internshipEnabled: isShortDegree ? false : prev.config.internshipEnabled,
-          internshipCh: isShortDegree ? 0 : prev.config.internshipCh || 75,
+          internshipEnabled: isStarterSample
+            ? true
+            : isShortDegree
+              ? false
+              : prev.config.internshipEnabled,
+          internshipCh: isStarterSample
+            ? prev.config.internshipCh || 75
+            : isShortDegree
+              ? 0
+              : prev.config.internshipCh || 75,
           universityDomain: detectedDomain || prev.config.universityDomain,
           universityLogo: detectedLogo || prev.config.universityLogo,
         },
@@ -1490,6 +1504,11 @@ export default function App() {
               }
               onChangeRegCh={(plannerRegCh) => setState((prev) => ({ ...prev, plannerRegCh }))}
               onChangeSumCh={(plannerSumCh) => setState((prev) => ({ ...prev, plannerSumCh }))}
+              onOpenCurriculum={() => setCurriculumOpen(true)}
+              onOpenAddPlanCourse={() => {
+                setEditingPlanCourse(null);
+                setPlanCourseModalOpen(true);
+              }}
             />
           )}
 

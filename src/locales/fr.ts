@@ -306,4 +306,14 @@ export const fr: LocaleDict = {
   weightShortLbl: 'Poids',
   maxAchievableGpaLbl: 'Moyenne max atteignable',
   totalEnrolledSummaryLbl: 'Total du semestre',
+  analyzingFile: 'Analyse en cours...',
+  uploadFileFormats: 'PDF / Image / CSV / TXT',
+  readingFilePrefix: 'Lecture du fichier :',
+  uploadedFilePrefix: 'Fichier importé :',
+  extractedSuccessPrefix: 'Extrait :',
+  extractedSuccessSuffix: 'avec succès',
+  extractNoCoursesError:
+    'Le fichier a été importé, mais aucun cours n’a pu être détecté automatiquement. Essayez un PDF textuel, un fichier CSV ou ajoutez vos cours manuellement.',
+  extractReadError:
+    'Impossible de lire ce fichier. Vérifiez qu’il s’agit d’un PDF, d’une image nette ou d’un fichier CSV/TXT puis réessayez.',
 };

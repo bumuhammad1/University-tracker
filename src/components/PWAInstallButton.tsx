@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Download, Share, WifiOff, X } from 'lucide-react';
 import type { Language } from '../types/academic';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton({
@@ -12,6 +13,8 @@ export function PWAInstallButton({
 }) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useModalBehavior(showIOSGuide, () => setShowIOSGuide(false));
 
   if (isInstalled) return null;
 

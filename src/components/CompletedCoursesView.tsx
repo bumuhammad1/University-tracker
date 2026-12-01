@@ -23,6 +23,7 @@ import {
   normalizeCodeKey,
   resolvePlanCoursePoints,
 } from '../utils/academicEngine';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 interface CompletedCoursesViewProps {
   state: AppState;
@@ -124,6 +125,8 @@ export function CompletedCoursesView({
   const selectedEntry = selectedCode
     ? items.find((x) => normalizeCodeKey(x.archive.code) === normalizeCodeKey(selectedCode)) || null
     : null;
+
+  useModalBehavior(Boolean(selectedEntry), () => setSelectedCode(null));
 
   const getCategoryLabel = (cat?: CourseCategory) => {
     if (cat === 'university') return dict.catUniversity;

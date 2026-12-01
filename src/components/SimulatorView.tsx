@@ -209,8 +209,16 @@ export function SimulatorView({
   }, [state, stats, draftCourse, isDirty]);
 
   // Target Cumulative GPA Planner calculation + Maximum Achievable Graduation GPA
+  const currentEarningCh = useMemo(
+    () =>
+      state.activeCourses.reduce((sum, c) => {
+        if (c.nonGpaStatus === 'NP' || c.nonGpaStatus === 'W') return sum;
+        return sum + (Number(c.ch) || 0);
+      }, 0),
+    [state.activeCourses]
+  );
   const earnedChSoFar = Math.max(0, previewStats.actualGpaCh + previewStats.semCh);
-  const futureCh = Math.max(0, previewStats.totalTarget - previewStats.completedCh - previewStats.semCh);
+  const futureCh = Math.max(0, previewStats.totalTarget - previewStats.completedCh - currentEarningCh);
   const safeTarget = Math.min(bounds.max, Math.max(bounds.min, targetGpa));
   const requiredFutureGpa =
     futureCh > 0

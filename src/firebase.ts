@@ -24,6 +24,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { AppState } from './types/academic';
+import { getScaleBounds, isValidGradingScale } from './utils/academicEngine';
 import { isSafeLogoUrl } from './utils/universityLogo';
 
 const app = initializeApp(firebaseConfig);
@@ -104,6 +105,8 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
   };
 
   const stripUndefined = <T,>(arr: T[]): T[] => JSON.parse(JSON.stringify(arr || []));
+  const scale = isValidGradingScale(state.config.scale) ? state.config.scale : 'standard';
+  const scaleMax = Math.min(100, getScaleBounds(scale).max);
 
   return {
     ownerId: user.uid,
@@ -120,10 +123,7 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
           ? state.config.degreeLevel
           : 'bachelor',
       totalCh: clampNum(state.config.totalCh, 1, 400, 120),
-      scale:
-        state.config.scale === 'minus' || state.config.scale === 'five'
-          ? state.config.scale
-          : 'standard',
+      scale,
       internshipEnabled: Boolean(state.config.internshipEnabled),
       internshipCh: clampNum(state.config.internshipCh, 0, 400, 75),
       absenceLimit: clampNum(state.config.absenceLimit, 0, 100, 25),
@@ -133,7 +133,7 @@ function sanitizeWorkspaceData(state: AppState, user: User) {
         : '',
     },
     prevCh: clampNum(state.prevCh, 0, 400, 0),
-    prevGpa: clampNum(state.prevGpa, 0, 5, 0),
+    prevGpa: clampNum(state.prevGpa, 0, scaleMax, 0),
     plannerStartTerm: clampStr(state.plannerStartTerm, 32),
     plannerRegCh: clampNum(state.plannerRegCh, 0, 30, 12),
     plannerSumCh: clampNum(state.plannerSumCh, 0, 18, 6),

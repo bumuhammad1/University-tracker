@@ -1,4 +1,4 @@
-import { Calendar, CheckCircle2, Sun } from 'lucide-react';
+import { Calendar, CheckCircle2, FolderOpen, Plus, Sun } from 'lucide-react';
 import type { LocaleDict } from '../locales';
 import type { AppState } from '../types/academic';
 import { buildSemesterSchedule } from '../utils/academicEngine';
@@ -9,6 +9,8 @@ interface SemesterPlannerViewProps {
   onChangeStartTerm: (termKey: string) => void;
   onChangeRegCh: (val: number) => void;
   onChangeSumCh: (val: number) => void;
+  onOpenCurriculum: () => void;
+  onOpenAddPlanCourse: () => void;
 }
 
 export function SemesterPlannerView({
@@ -17,6 +19,8 @@ export function SemesterPlannerView({
   onChangeStartTerm,
   onChangeRegCh,
   onChangeSumCh,
+  onOpenCurriculum,
+  onOpenAddPlanCourse,
 }: SemesterPlannerViewProps) {
   const schedule = buildSemesterSchedule(
     state.plan,
@@ -24,7 +28,8 @@ export function SemesterPlannerView({
     state.plannerRegCh,
     state.plannerSumCh,
     state.config.internshipCh,
-    state.lang
+    state.lang,
+    state.prevCh
   );
 
   const nowYear = new Date().getFullYear();
@@ -33,6 +38,26 @@ export function SemesterPlannerView({
     startOptions.push({ key: `${y}-spring`, label: `${dict.seasonSpring} ${y}` });
     startOptions.push({ key: `${y}-summer`, label: `${dict.seasonSummer} ${y}` });
     startOptions.push({ key: `${y}-fall`, label: `${dict.seasonFall} ${y}` });
+  }
+
+  // Ensure a previously saved start term outside [nowYear..nowYear+3] still appears in the select
+  if (
+    state.plannerStartTerm &&
+    !startOptions.some((o) => o.key === state.plannerStartTerm)
+  ) {
+    const match = state.plannerStartTerm.match(/^(\d{4})-(spring|summer|fall)$/);
+    if (match) {
+      const seasonLabel =
+        match[2] === 'spring'
+          ? dict.seasonSpring
+          : match[2] === 'summer'
+            ? dict.seasonSummer
+            : dict.seasonFall;
+      startOptions.unshift({
+        key: state.plannerStartTerm,
+        label: `${seasonLabel} ${match[1]}`,
+      });
+    }
   }
 
   const gradTerm = schedule.length > 0 ? schedule[schedule.length - 1].name : '—';
@@ -106,7 +131,37 @@ export function SemesterPlannerView({
       </section>
 
       {/* Roadmap Terms */}
-      {schedule.length === 0 ? (
+      {state.plan.length === 0 ? (
+        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-10 text-center space-y-4">
+          <Calendar className="w-7 h-7 text-[#1B365D] dark:text-[#60A5FA] mx-auto opacity-80" />
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {dict.emptyPlanTitle}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              {dict.emptyPlanDesc}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenCurriculum}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold transition-colors"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>{dict.curriculumLibrary}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAddPlanCourse}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{dict.newCourse}</span>
+            </button>
+          </div>
+        </section>
+      ) : schedule.length === 0 ? (
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-10 text-center space-y-2">
           <CheckCircle2 className="w-7 h-7 text-emerald-700 dark:text-emerald-400 mx-auto" />
           <p className="text-sm font-bold text-slate-900 dark:text-slate-100">

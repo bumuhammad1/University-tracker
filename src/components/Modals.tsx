@@ -5,7 +5,6 @@ import {
   Check,
   Download,
   FileCheck2,
-  FileCode2,
   FilePlus2,
   FileSpreadsheet,
   FolderOpen,
@@ -60,6 +59,7 @@ import {
   resizeLogoFileToDataUrl,
   resolveUniversityLogo,
 } from '../utils/universityLogo';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { UniversityLogoBadge } from './BrandElements';
 import { FreeNumberInput } from './FreeNumberInput';
 
@@ -80,6 +80,7 @@ function ModalShell({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useModalBehavior(open, onClose);
   if (!open) return null;
   return (
     <div
@@ -1584,14 +1585,10 @@ export function CurriculumModal({
       setParsedCourses(result.courses);
 
       if (result.courses.length === 0) {
-        setExtractError(
-          'تم رفع الملف ولكن لم يتم التعرف على مقررات تلقائياً (قد يكون الملف صورة ممسوحة ضوئياً أو فارغاً). يمكنك تجربة ملف PDF نصي أو CSV أو إدخال المواد يدوياً.'
-        );
+        setExtractError(dict.extractNoCoursesError);
       }
     } catch {
-      setExtractError(
-        'تعذر قراءة هذا الملف. تأكد أنه بصيغة PDF أو صورة واضحة أو CSV/TXT وحاول مجدداً.'
-      );
+      setExtractError(dict.extractReadError);
     } finally {
       setParsing(false);
     }
@@ -1634,7 +1631,7 @@ export function CurriculumModal({
             ) : (
               <Upload className="w-3.5 h-3.5" />
             )}
-            <span>{parsing ? 'جاري التحليل...' : 'PDF / صورة / CSV / TXT'}</span>
+            <span>{parsing ? dict.analyzingFile : dict.uploadFileFormats}</span>
             <input
               type="file"
               accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt"
@@ -1658,13 +1655,16 @@ export function CurriculumModal({
               )}
               <div className="min-w-0">
                 <p className="font-bold text-slate-900 dark:text-slate-100 truncate">
-                  {parsing ? `جاري قراءة الملف: ${sourceFile}` : `تم رفع الملف: ${sourceFile}`}
+                  {parsing
+                    ? `${dict.readingFilePrefix} ${sourceFile}`
+                    : `${dict.uploadedFilePrefix} ${sourceFile}`}
                 </p>
                 {!parsing && parsedCourses.length > 0 && (
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
                     {usedAi && <Sparkles className="w-3 h-3 shrink-0" />}
                     <span>
-                      تم استخراج {parsedCourses.length} {dict.coursesWord} بنجاح
+                      {dict.extractedSuccessPrefix} {parsedCourses.length} {dict.coursesWord}{' '}
+                      {dict.extractedSuccessSuffix}
                     </span>
                   </p>
                 )}
@@ -1914,91 +1914,7 @@ export function CurriculumModal({
   );
 }
 
-/* 7. Backup & Data Management Modal */
-export function BackupModal({
-  open,
-  lastBackupAt,
-  dict,
-  onClose,
-  onExportJson,
-  onImportJson,
-  onExportCsv,
-  onClearData,
-}: {
-  open: boolean;
-  lastBackupAt: string | null;
-  dict: LocaleDict;
-  onClose: () => void;
-  onExportJson: () => void;
-  onImportJson: (file: File) => void;
-  onExportCsv: () => void;
-  onClearData: () => void;
-}) {
-  return (
-    <ModalShell
-      open={open}
-      title={dict.backupTitle}
-      subtitle={
-        lastBackupAt
-          ? `${dict.lastBackupPrefix}: ${new Date(lastBackupAt).toLocaleString()}`
-          : dict.noBackupYet
-      }
-      icon={<FileCode2 className="w-4 h-4" />}
-      onClose={onClose}
-    >
-      <div className="space-y-2.5">
-        <button
-          type="button"
-          onClick={onExportJson}
-          className="w-full py-2.5 px-4 rounded-md bg-[#1B365D] hover:bg-[#132847] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-        >
-          <Download className="w-4 h-4" />
-          <span>{dict.exportJson}</span>
-        </button>
-
-        <label className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
-          <Upload className="w-4 h-4" />
-          <span>{dict.importJson}</span>
-          <input
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onImportJson(f);
-              e.target.value = '';
-            }}
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={onExportCsv}
-          className="w-full py-2.5 px-4 rounded-md bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors"
-        >
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>{dict.exportCsv}</span>
-        </button>
-
-        <div className="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onClearData();
-            }}
-            className="w-full py-2.5 px-4 rounded-md bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>{dict.clearLocalData}</span>
-          </button>
-        </div>
-      </div>
-    </ModalShell>
-  );
-}
-
-/* 8. Confirm Dialog */
+/* 7. Confirm Dialog */
 export function ConfirmDialog({
   dialog,
   cancelLabel,

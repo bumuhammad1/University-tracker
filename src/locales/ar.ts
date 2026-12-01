@@ -304,6 +304,16 @@ export const ar = {
   weightShortLbl: 'الوزن',
   maxAchievableGpaLbl: 'أعلى معدل ممكن عند التخرج',
   totalEnrolledSummaryLbl: 'إجمالي الفصل',
+  analyzingFile: 'جاري التحليل...',
+  uploadFileFormats: 'PDF / صورة / CSV / TXT',
+  readingFilePrefix: 'جاري قراءة الملف:',
+  uploadedFilePrefix: 'تم رفع الملف:',
+  extractedSuccessPrefix: 'تم استخراج',
+  extractedSuccessSuffix: 'بنجاح',
+  extractNoCoursesError:
+    'تم رفع الملف ولكن لم يتم التعرف على مقررات تلقائياً (قد يكون الملف صورة ممسوحة ضوئياً أو فارغاً). يمكنك تجربة ملف PDF نصي أو CSV أو إدخال المواد يدوياً.',
+  extractReadError:
+    'تعذر قراءة هذا الملف. تأكد أنه بصيغة PDF أو صورة واضحة أو CSV/TXT وحاول مجدداً.',
 } as const;
 
 export type LocaleDict = { [K in keyof typeof ar]: string };

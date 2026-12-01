@@ -82,12 +82,55 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+const EXTRACT_RATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const EXTRACT_RATE_MAX_REQUESTS = 10;
+const EXTRACT_RATE_MAX_TRACKED_IPS = 2000;
+const extractRequestLog = new Map<string, number[]>();
+
+function checkExtractRateLimit(clientKey: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const cutoff = now - EXTRACT_RATE_WINDOW_MS;
+
+  // Periodic pruning when map grows large
+  if (extractRequestLog.size > EXTRACT_RATE_MAX_TRACKED_IPS) {
+    for (const [key, timestamps] of extractRequestLog) {
+      const recent = timestamps.filter((t) => t > cutoff);
+      if (recent.length === 0) {
+        extractRequestLog.delete(key);
+      } else {
+        extractRequestLog.set(key, recent);
+      }
+    }
+  }
+
+  const history = (extractRequestLog.get(clientKey) || []).filter((t) => t > cutoff);
+  if (history.length >= EXTRACT_RATE_MAX_REQUESTS) {
+    const oldest = history[0] || now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + EXTRACT_RATE_WINDOW_MS - now) / 1000));
+    extractRequestLog.set(clientKey, history);
+    return { allowed: false, retryAfterSec };
+  }
+
+  history.push(now);
+  extractRequestLog.set(clientKey, history);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '24mb' }));
 
   app.post('/api/extract-curriculum', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rateCheck = checkExtractRateLimit(clientIp);
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
+
     try {
       const { mimeType, base64Data } = req.body as {
         mimeType?: unknown;

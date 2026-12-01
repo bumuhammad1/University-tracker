@@ -23,7 +23,15 @@ import type {
   PlanFilter,
   PlanViewMode,
 } from '../types/academic';
-import { isCourseAvailable, normalizeCodeKey } from '../utils/academicEngine';
+import {
+  getGpaColorClass,
+  getGradeInfo,
+  isCourseAvailable,
+  isNonEarningLetter,
+  isNonGpaLetter,
+  normalizeCodeKey,
+  resolvePlanCoursePoints,
+} from '../utils/academicEngine';
 
 interface DegreePlanViewProps {
   state: AppState;
@@ -59,18 +67,29 @@ export function DegreePlanView({
   const [search, setSearch] = useState('');
 
   const completedKeys = new Set(
-    state.plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
+    state.plan
+      .filter((p) => p.status === 'completed' && !isNonEarningLetter(p.finalLetter))
+      .map((p) => normalizeCodeKey(p.code))
   );
-  const completedCh = state.plan
-    .filter((p) => p.status === 'completed')
-    .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
+  const prevCh = Math.max(0, Number(state.prevCh) || 0);
+  const completedCh =
+    prevCh +
+    state.plan
+      .filter((p) => p.status === 'completed' && !isNonEarningLetter(p.finalLetter))
+      .reduce((sum, p) => sum + (Number(p.ch) || 0), 0);
   const internshipCh = Number(state.config.internshipCh) || 75;
+
+  const isRegisterableStatus = (status: CourseStatus) =>
+    status === 'remaining' ||
+    status === 'retake' ||
+    status === 'no_pass' ||
+    status === 'withdrawn';
 
   const counts = {
     all: state.plan.length,
     available: state.plan.filter(
       (c) =>
-        (c.status === 'remaining' || c.status === 'retake' || c.status === 'no_pass') &&
+        isRegisterableStatus(c.status) &&
         isCourseAvailable(c, completedKeys, completedCh, internshipCh)
     ).length,
     current: state.plan.filter((c) => c.status === 'current').length,
@@ -82,7 +101,7 @@ export function DegreePlanView({
   const filtered = state.plan.filter((c) => {
     const avail = isCourseAvailable(c, completedKeys, completedCh, internshipCh);
     if (state.planFilter === 'available') {
-      if (!((c.status === 'remaining' || c.status === 'retake' || c.status === 'no_pass') && avail)) return false;
+      if (!(isRegisterableStatus(c.status) && avail)) return false;
     } else if (state.planFilter === 'current' && c.status !== 'current') {
       return false;
     } else if (state.planFilter === 'completed' && c.status !== 'completed') {
@@ -113,6 +132,23 @@ export function DegreePlanView({
     { id: 'completed', label: dict.filterCompleted, count: counts.completed },
     { id: 'gateway', label: dict.filterGateway, count: counts.gateway },
   ];
+
+  const getFinalLetterTone = (c: PlanCourse) => {
+    if (isNonEarningLetter(c.finalLetter) || c.status === 'withdrawn' || c.status === 'no_pass') {
+      return 'text-red-700 dark:text-red-400';
+    }
+    if (isNonGpaLetter(c.finalLetter)) {
+      return 'text-emerald-700 dark:text-emerald-400';
+    }
+    const pts = resolvePlanCoursePoints(c, state.config.scale);
+    if (typeof pts === 'number') {
+      return getGpaColorClass(pts, state.config.scale, true);
+    }
+    if (typeof c.finalScore === 'number') {
+      return getGradeInfo(c.finalScore, state.config.scale).colorClass;
+    }
+    return 'text-emerald-700 dark:text-emerald-400';
+  };
 
   const statusTone = (c: PlanCourse, avail: boolean) => {
     if (c.status === 'completed')
@@ -515,7 +551,9 @@ export function DegreePlanView({
                           </select>
 
                           {course.finalLetter && (
-                            <span className="text-xs font-extrabold font-mono text-emerald-700 dark:text-emerald-400">
+                            <span
+                              className={`text-xs font-extrabold font-mono ${getFinalLetterTone(course)}`}
+                            >
                               {course.finalLetter}
                             </span>
                           )}

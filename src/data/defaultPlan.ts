@@ -253,7 +253,7 @@ export function createInitialState(): AppState {
     activeTab: 'dashboard',
     planFilter: 'all',
     planViewMode: 'cards',
-    selectedSimCode: starterCourse.code,
+    selectedSimCode: '',
     curriculumProfiles: [],
     activeCurriculumId: '',
     academicRecord: [],

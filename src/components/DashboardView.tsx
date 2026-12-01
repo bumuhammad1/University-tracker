@@ -28,6 +28,7 @@ import {
   getScaleBounds,
   getScaleClassification,
   isCourseAvailable,
+  isNonEarningLetter,
   isReverseScale,
   normalizeCodeKey,
 } from '../utils/academicEngine';
@@ -105,8 +106,11 @@ export function DashboardView({
           : 'bg-slate-500 dark:bg-slate-400';
 
   const completedKeys = new Set(
-    state.plan.filter((p) => p.status === 'completed').map((p) => normalizeCodeKey(p.code))
+    state.plan
+      .filter((p) => p.status === 'completed' && !isNonEarningLetter(p.finalLetter))
+      .map((p) => normalizeCodeKey(p.code))
   );
+  const totalEnrolledCh = state.activeCourses.reduce((sum, c) => sum + (Number(c.ch) || 0), 0);
 
   const internshipTarget = Math.max(0, Number(state.config.internshipCh) || 0);
   const showInternshipBar = Boolean(state.config.internshipEnabled) && internshipTarget > 0;
@@ -148,7 +152,10 @@ export function DashboardView({
   const readyCourses = state.plan
     .filter(
       (p) =>
-        (p.status === 'remaining' || p.status === 'retake' || p.status === 'no_pass') &&
+        (p.status === 'remaining' ||
+          p.status === 'retake' ||
+          p.status === 'no_pass' ||
+          p.status === 'withdrawn') &&
         isCourseAvailable(p, completedKeys, stats.completedCh, internshipTarget)
     )
     .sort((a, b) => (b.unlocksCount || 0) - (a.unlocksCount || 0))
@@ -410,7 +417,7 @@ export function DashboardView({
               {dict.quickFocusTitle}
               {state.activeCourses.length > 0 && (
                 <span className="ms-2 text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                  ({state.activeCourses.length} · {stats.semCh} {dict.chShort})
+                  ({state.activeCourses.length} · {totalEnrolledCh} {dict.chShort})
                 </span>
               )}
             </h2>
@@ -489,11 +496,18 @@ export function DashboardView({
                         <span className="text-[11px] font-mono text-slate-400 shrink-0">
                           · {course.ch} {dict.chShort}
                         </span>
+                        {!course.nonGpaStatus && metrics.bonus > 0 && (
+                          <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                            +{metrics.bonus} {dict.bonusPointsLbl}
+                          </span>
+                        )}
                       </div>
                       <div className="w-full max-w-sm h-1.5 rounded-xs bg-slate-200 dark:bg-slate-800 overflow-hidden">
                         <div
                           className="h-full rounded-xs bg-[#1B365D] dark:bg-[#3B82F6] transition-all"
-                          style={{ width: `${Math.min(100, metrics.projectedTotal)}%` }}
+                          style={{
+                            width: `${course.nonGpaStatus ? 0 : Math.min(100, metrics.projectedTotal)}%`,
+                          }}
                         />
                       </div>
                     </div>
@@ -503,7 +517,7 @@ export function DashboardView({
                       <div className="text-start sm:text-end">
                         <div className="text-[10px] font-medium text-slate-400">{dict.projected}</div>
                         <div className="text-sm font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                          {metrics.projectedTotal}%
+                          {course.nonGpaStatus ? '—' : `${metrics.projectedTotal}%`}
                         </div>
                       </div>
 
@@ -678,26 +692,31 @@ export function DashboardView({
                                     value={max}
                                     min={1}
                                     max={200}
-                                    onChange={(v) =>
+                                    onChange={(v) => {
+                                      const nextMax = Math.max(1, v);
                                       onUpdateItem(course.code, idx, {
-                                        max: Math.max(1, v),
-                                        weight: Math.max(1, v),
-                                      })
-                                    }
+                                        max: nextMax,
+                                        score: Math.min(score, nextMax),
+                                      });
+                                    }}
                                     className="w-full px-2 py-1 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center text-slate-600 dark:text-slate-300 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
                                   />
                                 </div>
 
-                                <div className="col-span-5 sm:col-span-3 text-end text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {state.lang === 'ar'
-                                    ? 'الوزن'
-                                    : state.lang === 'fr'
-                                      ? 'Poids'
-                                      : 'Weight'}
-                                  :{' '}
-                                  <strong className="text-slate-900 dark:text-slate-100">
-                                    {item.weight}%
-                                  </strong>
+                                <div className="col-span-5 sm:col-span-3 flex items-center justify-end gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  <span>{dict.weightShortLbl}:</span>
+                                  <FreeNumberInput
+                                    value={item.weight}
+                                    min={0}
+                                    max={100}
+                                    onChange={(v) =>
+                                      onUpdateItem(course.code, idx, {
+                                        weight: Math.min(100, Math.max(0, v)),
+                                      })
+                                    }
+                                    className="w-14 px-1.5 py-1 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] dark:focus:border-[#3B82F6]"
+                                  />
+                                  <span>%</span>
                                 </div>
                               </div>
                             </div>

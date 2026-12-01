@@ -13,6 +13,7 @@ import {
 import type { User } from 'firebase/auth';
 import type { LocaleDict } from '../locales';
 import type { Language } from '../types/academic';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { UserAvatar } from './BrandElements';
 
 interface AuthModalProps {
@@ -59,6 +60,8 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+
+  useModalBehavior(open, onClose);
 
   if (!open) return null;
 
